@@ -74,15 +74,36 @@ REGIONS: dict[str, tuple[float, float, float, float]] = {
     "lakshadweep": (8.0, 12.5, 71.5, 74.0),
 }
 
-# Point locations of interest for dashboards.
-SITES: dict[str, tuple[float, float]] = {
-    "Netrani Island coral reef (Karnataka)": (14.02, 74.32),
-    "Malpe fishing harbour (Udupi)": (13.35, 74.65),
-    "Mangaluru offshore": (12.85, 74.70),
-    "Karwar offshore": (14.80, 74.05),
-    "Kochi offshore": (9.95, 76.05),
-    "Kavaratti (Lakshadweep)": (10.56, 72.62),
+# Fishing harbours and reefs along India's west coast (+ Lakshadweep), north to south.
+# id -> (English name, Kannada name, state, lat, lon). Forecasts use the nearest *ocean* grid cell.
+SITE_INFO: dict[str, tuple[str, str, str, float, float]] = {
+    "porbandar": ("Porbandar", "ಪೋರಬಂದರ್", "Gujarat", 21.63, 69.60),
+    "veraval": ("Veraval", "ವೆರಾವಲ್", "Gujarat", 20.90, 70.37),
+    "mumbai": ("Mumbai (Sassoon Dock)", "ಮುಂಬೈ", "Maharashtra", 18.91, 72.83),
+    "ratnagiri": ("Ratnagiri", "ರತ್ನಾಗಿರಿ", "Maharashtra", 16.99, 73.28),
+    "malvan": ("Malvan", "ಮಾಲ್ವಣ್", "Maharashtra", 16.06, 73.46),
+    "vasco": ("Vasco da Gama", "ವಾಸ್ಕೋ (ಗೋವಾ)", "Goa", 15.40, 73.80),
+    "karwar": ("Karwar", "ಕಾರವಾರ", "Karnataka", 14.80, 74.12),
+    "honnavar": ("Honnavar", "ಹೊನ್ನಾವರ", "Karnataka", 14.28, 74.44),
+    "netrani": ("Netrani Island reef", "ನೇತ್ರಾಣಿ ದ್ವೀಪ", "Karnataka", 14.02, 74.32),
+    "bhatkal": ("Bhatkal", "ಭಟ್ಕಳ", "Karnataka", 13.98, 74.55),
+    "gangolli": ("Gangolli", "ಗಂಗೊಳ್ಳಿ", "Karnataka", 13.65, 74.67),
+    "malpe": ("Malpe (Udupi)", "ಮಲ್ಪೆ (ಉಡುಪಿ)", "Karnataka", 13.35, 74.70),
+    "mangaluru": ("Mangaluru", "ಮಂಗಳೂರು", "Karnataka", 12.85, 74.83),
+    "kasaragod": ("Kasaragod", "ಕಾಸರಗೋಡು", "Kerala", 12.50, 74.98),
+    "beypore": ("Beypore (Kozhikode)", "ಬೇಪೂರ್ (ಕೋಳಿಕ್ಕೋಡ್)", "Kerala", 11.17, 75.80),
+    "kochi": ("Kochi", "ಕೊಚ್ಚಿ", "Kerala", 9.95, 76.25),
+    "neendakara": ("Neendakara (Kollam)", "ನೀಂಡಕರ (ಕೊಲ್ಲಂ)", "Kerala", 8.94, 76.54),
+    "vizhinjam": ("Vizhinjam", "ವಿಳಿಂಜಂ", "Kerala", 8.38, 76.99),
+    "kavaratti": ("Kavaratti", "ಕವರಟ್ಟಿ", "Lakshadweep", 10.56, 72.62),
+    "agatti": ("Agatti", "ಅಗತ್ತಿ", "Lakshadweep", 10.86, 72.19),
 }
+DEFAULT_SITE = "malpe"
+# Backwards-compatible view: English name -> (lat, lon)
+SITES: dict[str, tuple[float, float]] = {v[0]: (v[3], v[4]) for v in SITE_INFO.values()}
+
+# INCOIS-style marine-heatwave levels: degC above the 90th-percentile threshold.
+LEVELS: dict[str, float] = {"watch": 0.0, "alert": 0.5, "warning": 1.0}
 
 # Climate-index boxes, computed from the *global* OISST field before subsetting.
 INDEX_BOXES: dict[str, tuple[float, float, float, float]] = {

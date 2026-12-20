@@ -60,6 +60,23 @@ outlook, with a FastAPI service and a Streamlit dashboard on top."
 * **CI:** ruff + pytest on every push. **CD:** daily forecast → GitHub Pages, plus an archived forecast JSON per day,
   which builds a real-time track record anyone can verify.
 
+## Offline-first and low-resource design
+* **Who uses it?** Fishers and extension officers with budget Android phones and patchy 2G/3G. So the first screen is
+  10.6 KB (gzip), there are no frameworks, ES5 JavaScript, and system fonts only.
+* **How does it work offline?** A Workbox service worker precaches the app shell. The forecast uses *network-first with
+  a 4-second timeout*, falling back to the cache, and a `localStorage` copy is the second safety net. A server-rendered table
+  covers browsers without JavaScript.
+* **How do you know it works?** It's measured, not assumed: Playwright drives Chromium with CPU throttling (6×) and
+  2G/3G network shaping via the DevTools protocol. Tests kill the server to check offline mode, hold the data request
+  for 60 s ("lie-fi"), and disable JavaScript. The test also caught a real bug: offline users weren't told the data was
+  saved, so I now show the download time and an offline banner.
+* **Pipeline at the producing end:** a rolling day cache means only ~1.6 MB/day after setup. Retries with backoff, gap
+  interpolation (≤3 days), offline forecasting from the cache, and a "stale" fallback mean a bad connection never crashes it.
+* **Why SMS-length bulletins?** Phones are shared and messages get forwarded. English fits one GSM-7 SMS (no degree sign,
+  which would force UCS-2 at 70 chars), and Kannada fits two Unicode segments.
+* **Relation to INCOIS:** INCOIS publishes monitoring bulletins and fishing-zone advisories. KadalCast adds verified
+  4-week probabilistic forecasts, uses the same Watch/Alert/Warning language, and points users to official advisories.
+
 ## Limitations (say these before they ask)
 * Surface-only predictors: no ocean heat content or mixed-layer depth, and no atmospheric forecasts. That's why skill decays by week 4.
 * Daily exceedance is the target; event-level (≥5-day) skill is weaker than per-day skill.

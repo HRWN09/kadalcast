@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from kadalcast.config import ARTIFACTS_DIR, INDEX_BOXES, SITES
+from kadalcast.config import ARTIFACTS_DIR, INDEX_BOXES, SITE_INFO
 
 pytestmark = pytest.mark.skipif(not list(ARTIFACTS_DIR.glob("kadalcast_unet*.onnx")),
                                 reason="trained model artifact not present")
@@ -34,7 +34,7 @@ def forecast_dir(tmp_path_factory):
 
 def test_forecast_outputs(forecast_dir):
     meta = json.loads((forecast_dir / "latest.json").read_text())
-    assert len(meta["target_dates"]) == 28 and set(meta["sites"]) == set(SITES)
+    assert len(meta["target_dates"]) == 28 and set(meta["sites"]) == set(SITE_INFO)
     k = meta["regions"]["karnataka_coast"]
     assert all(0 <= p <= 1 for p in k["mean_prob_mhw"])
     # a strong, building warm anomaly should translate into a high near-term MHW probability
@@ -63,6 +63,31 @@ def test_api_endpoints(forecast_dir, monkeypatch):
 def test_static_site(forecast_dir, tmp_path):
     from kadalcast.site import build
 
-    p = build(forecast_dir, tmp_path / "site")
-    html = p.read_text()
-    assert "KadalCast" in html and "__META__" not in html and "karnataka_coast" in html
+    out = tmp_path / "site"
+    p = build(forecast_dir, out)
+    lite = p.read_text()
+    assert "__PRERENDER__" not in lite and "Malpe" in lite and "<table class=\"pre\">" in lite  # works without JS
+    details = (out / "details.html").read_text()
+    assert "__META__" not in details and "karnataka_coast" in details
+    data = json.loads((out / "data.json").read_text())
+    assert len(data["sites"]) == len(SITE_INFO) and len(data["sites"][0]["p"]) == 28
+    # performance budget for 2G phones: first load (HTML + JS + data) under 60 KB before compression
+    first_load = sum((out / f).stat().st_size for f in ("index.html", "app.js", "data.json"))
+    assert first_load < 60_000, first_load
+    assert (out / "sw.js").exists() and (out / "manifest.webmanifest").exists()
+
+
+def test_api_site_and_bulletin(forecast_dir, monkeypatch):
+    monkeypatch.setenv("KADALCAST_FORECAST_DIR", str(forecast_dir))
+    from fastapi.testclient import TestClient
+
+    import kadalcast.api.app as appmod
+
+    importlib.reload(appmod)
+    c = TestClient(appmod.app)
+    r = c.get("/forecast/site/malpe").json()
+    assert r["name"] == "Malpe (Udupi)" and len(r["prob_alert"]) == 28
+    assert c.get("/forecast/site/nowhere").status_code == 404
+    en = c.get("/bulletin/malpe").text
+    kn = c.get("/bulletin/malpe", params={"lang": "kn"}).text
+    assert len(en) <= 160 and len(kn) <= 140 and "ಮಲ್ಪೆ" in kn

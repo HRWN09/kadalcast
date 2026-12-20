@@ -28,8 +28,20 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - name: Install runtime (no PyTorch needed: inference runs on ONNX Runtime)
-        run: pip install -e .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install runtime (no PyTorch needed: inference runs on ONNX Runtime) + Workbox
+        run: |
+          pip install -e .
+          npm ci --no-audit --no-fund
+      # Rolling cache of daily satellite cut-outs: after the first run only ~1.5 MB/day is downloaded.
+      - uses: actions/cache@v4
+        with:
+          path: data/daycache
+          key: daycache-${{ github.run_id }}
+          restore-keys: daycache-
       - name: Run forecast
         run: python -m kadalcast.forecast --out forecast_out
       - name: Build site

@@ -52,6 +52,26 @@ pipelines, dashboards, cloud, FastAPI/Next.js), and (d) gives a strong interview
 * **Weather post-processing (#3):** excellent ML depth, but training needs GPUs, and the ERA5 copy in
   WeatherBench2 stops at 2023, so there's no live demo.
 
+## Uniqueness check (Dec 2026)
+* **Student and open-source projects:** searching the web and GitHub turned up no student or open-source project
+  that does probabilistic, multi-week marine-heatwave forecasting for the Arabian Sea, let alone one
+  aimed at Karnataka harbours. The closest work is academic: Howard et al. (2026, *Environmental Data Science*),
+  which itself notes how little region-specific MHW forecasting exists for the North Indian Ocean.
+* **Government services (important context):** INCOIS already publishes *marine-heatwave monitoring* (daily
+  advisories and weekly bulletins with Watch / Alert / Warning levels for 14 coastal sectors). It also sends *Potential
+  Fishing Zone* advisories in Kannada by SMS to ~8 lakh fishers. KadalCast does **not** duplicate these. It adds what
+  they don't publish: an **open, verified, probabilistic forecast up to 4 weeks ahead**, per harbour, in an app that works offline
+  on a budget phone. It also uses the same Watch/Alert/Warning language so it complements the official service. It
+  tells users to follow INCOIS and Fisheries Department advisories.
+
+## Ideas suggested elsewhere, weighed
+| Idea | Data reality (checked) | Overlap / uniqueness | Verdict |
+|---|---|---|---|
+| Malpe/Udupi **fishing-zone** forecast (Global Fishing Watch, Copernicus Marine, INCOIS) | GFW and Copernicus Marine need accounts/API keys. Most Malpe boats are small and not AIS-tracked, so GFW "fishing effort" labels would be biased toward large vessels. | INCOIS already issues daily PFZ advisories **in Kannada by SMS** to ~8 lakh fishers | ❌ Would duplicate a mature government service with weaker labels. Instead, KadalCast's harbour forecasts and fisher-facing bulletins cover the fishing-community angle. |
+| Karnataka **reservoir water-shortage** early warning (CWC levels, rainfall, satellite water area) | CWC storage is published as weekly PDF bulletins / India-WRIS portals (scraping, no bulk API). Satellite water area is feasible (Sentinel-2 on AWS, JRC surface water). | Reservoir-level prediction is a common student topic | ⚠️ Viable second project, but less unique; the label data is fragile. |
+| **Crop-burning smoke-aware AQ** forecast (CPCB, NASA FIRMS, weather) | CPCB via OpenAQ (AWS) is fine; FIRMS needs a map key. | Mainly a Punjab–Haryana–Delhi problem, and PM2.5 forecasting is among the most common student projects | ❌ Not local, not unique. |
+| **KadalCast** (chosen) | 100% open NOAA data on AWS, daily, 45-year archive | Nothing comparable from students; complements INCOIS | ✅ |
+
 ## Data sources surveyed
 * NOAA OISST v2.1 on AWS: https://registry.opendata.aws/noaa-cdr-oceanic/ (bucket `noaa-cdr-sea-surface-temp-optimum-interpolation-pds`)
 * Google ARCO-ERA5 (analysis-ready ERA5, Zarr): https://cloud.google.com/storage/docs/public-datasets/era5
@@ -71,3 +91,5 @@ pipelines, dashboards, cloud, FastAPI/Next.js), and (d) gives a strong interview
 * Koul, V. et al. (2023). Summer Arabian Sea marine heatwaves predictable seven months ahead. *Geophysical Research Letters*.
 * Howard, E., Subramanian, A., Nadimpalli, R., Giglio, D., Hoteit, I. (2026). Skillful subseasonal Indian Ocean marine heatwave forecasts using a neural network. *Environmental Data Science*. https://www.cambridge.org/core/journals/environmental-data-science/article/skillful-subseasonal-indian-ocean-marine-heatwave-forecasts-using-a-neural-network/6DBF5C0FAC53BF861EFF50EB8F741475
 * Ronneberger, O. et al. (2015). U-Net: Convolutional networks for biomedical image segmentation. *MICCAI*.
+* INCOIS marine heatwave bulletins: https://incois.gov.in/site/mhw_bulletin.jsp
+* INCOIS Potential Fishing Zone advisories (multi-language incl. Kannada): https://incois.gov.in/MarineFisheries/TextDataHome?mfid=1 ; PIB release on SMS reach: https://pib.gov.in/PressReleasePage.aspx?PRID=2247541

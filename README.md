@@ -13,6 +13,41 @@ Actions and publishes a live outlook.
 
 <p align="center"><img src="docs/figures/mhw_days_per_year.png" width="88%" alt="Marine-heatwave days per year in the Arabian Sea and on the Karnataka shelf, 1982 to 2026"></p>
 
+## In plain terms
+* **The problem:** the sea off Karnataka now spends ~4 months a year in "heatwave" conditions, up from ~2 weeks in the
+  1980s. Heatwaves push sardine and mackerel away from usual grounds and bleach coral, and nobody publishes an open
+  multi-week forecast for the harbours that depend on them.
+* **What KadalCast does:** every day it pulls fresh NOAA satellite sea temperatures and gives each of **20 west-coast
+  harbours and reefs** (Porbandar to Vizhinjam, plus Lakshadweep) a chance of heatwave conditions for each of the next 4 weeks, in
+  **Kannada and English**, with an SMS-length bulletin to forward.
+* **Does it work?** On 2019–2026 data it never saw, its 2-week forecasts are clearly better than every benchmark
+  (Brier skill 0.44 vs 0.30 for LightGBM and 0.10 for "assume today continues"), and its probabilities are well calibrated.
+* **Does it work for real users?** The phone app loads in **3 s on 2G** on an emulated budget phone, uses **10.6 KB**,
+  opens **fully offline**, and still shows the forecast with JavaScript disabled. The daily data update needs only
+  **1.6 MB** and survives dropped connections. See [`docs/FIELD_READINESS.md`](docs/FIELD_READINESS.md).
+* **Is it new?** No comparable student or open-source project was found. INCOIS (the government ocean service)
+  publishes heatwave *monitoring* and fishing-zone advisories. KadalCast adds open, verified *4-week forecasts* and
+  is designed to complement INCOIS, not replace it.
+
+## Built for the field: offline-first, low-end phones, weak networks
+<p align="center"><img src="docs/field/lite_screens.png" width="95%" alt="KadalCast Lite on an emulated budget phone: English on 2G, Kannada offline, offline banner, and with JavaScript disabled"></p>
+
+| Measured on an emulated budget Android phone (CPU 6× slower) | Result |
+|---|---|
+| 2G / EDGE (250 kbps, 800 ms RTT): forecast on screen | **3.0 s**, 10.6 KB, 3 requests |
+| Repeat visit on 2G | **0.44 s, 0 bytes** |
+| Fully offline (server down, device offline) | ✅ opens in 0.24 s, all 20 harbours, offline banner |
+| "Lie-fi" (forecast request hangs 60 s) | ✅ usable in 0.33 s from the saved copy |
+| JavaScript disabled | ✅ pre-rendered harbour table |
+| Daily pipeline update / on 2G / with 25% dropped connections | 1.6 MB / 52 s / 90 of 90 days fetched |
+| Forecast on 1 CPU core, 1 thread | 2.6 s, 375 MB RAM |
+| REST API, 64 concurrent clients | 468 req/s, 0 errors, p95 190 ms |
+
+How: a 32 KB (uncompressed) progressive web app with a **Workbox** service worker (precached shell, network-first data with a 4 s
+timeout), `localStorage` backup, ES5 JavaScript for old browsers, a server-rendered fallback table, Kannada/English UI,
+and SMS-length bulletins (English ≤ 160 GSM-7 characters, Kannada ≤ 140). The pipeline keeps a 1.2 MB rolling cache of
+daily satellite cut-outs, so it never needs a big download or a good connection once set up.
+
 ## Why this matters
 Marine heatwaves are prolonged spells of anomalously warm sea water. Along India's west coast they are linked to
 shifts and crashes in the **oil sardine and mackerel** fishery that Malpe, Mangaluru and Kochi depend on, and they
@@ -108,6 +143,7 @@ flowchart LR
 | Benchmarks | Climatology, persistence, damped persistence (AR(1) per cell/lead/month), LightGBM (26 features, regressor + classifier per lead). | `models/baselines.py`, `models/gbm.py` |
 | Verification | RMSE, anomaly correlation, Brier skill, ROC-AUC, CSI/SEDI, CRPS, reliability, computed with streaming accumulators over ~700 M forecasts per model. | `metrics.py`, `evaluate.py`, `report.py` |
 | Serving | ONNX Runtime inference (no PyTorch), live forecast in ~10 s, FastAPI, Streamlit, static site, daily GitHub Action. | `forecast.py`, `api/`, `dashboard/`, `site.py` |
+| Field delivery | Offline-first PWA (Workbox), Kannada/English, SMS bulletins, rolling day cache with offline/stale fallback, field tests on emulated 2G/3G/offline. | `web/`, `daycache.py`, `bulletin.py`, `field/` |
 
 ## Quick start on your laptop
 
@@ -117,10 +153,12 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate      macOS/Linux: source .venv/bin/activate
 pip install -e ".[dashboard,dev]"       # runtime only, no PyTorch needed
 
-python -m kadalcast.forecast            # fetch the newest NOAA days and issue a fresh 4-week outlook (~10-30 s)
+python -m kadalcast.forecast            # fetch the newest NOAA days and issue a fresh 4-week outlook (~10 s; --offline works too)
+python -m kadalcast.site                # build the phone app + detailed page into site/
+python field/serve.py site 8080         # open http://127.0.0.1:8080 (try it, then switch your network off)
 streamlit run dashboard/app.py          # dashboard  -> http://localhost:8501
 uvicorn kadalcast.api.app:app --reload  # REST API   -> http://127.0.0.1:8000/docs
-pytest -q                               # 14 tests, run offline
+pytest -q                               # 21 tests, run offline
 ```
 
 The trained model, climatology, LightGBM models, event catalogues, metrics and a forecast are committed, so the
@@ -128,7 +166,7 @@ dashboard and API work straight after cloning, even offline. Docker: `docker com
 
 ### Reproduce everything from scratch
 ```bash
-pip install -e ".[train,dashboard,dev]"
+pip install -e ".[train,dashboard,dev]" && npm ci   # npm: Workbox for the service worker
 make data       # ~7 min: stream 16,423 daily files from AWS (≈25 GB transferred, 220 MB kept)
 make cube       # ~4 min: analysis cube, Hobday climatology, MHW detection
 make analysis   # climate figures + event catalogues
@@ -146,6 +184,8 @@ public, verifiable track record.
 |---|---|
 | `GET /forecast/latest` | Full outlook: regions, named sites, climate indices |
 | `GET /forecast/point?lat=13.35&lon=74.65` | 28-day anomaly mean/sd, P(MHW), P(Strong+) at the nearest ocean cell |
+| `GET /forecast/site/malpe` | Harbour forecast incl. INCOIS-style Watch/Alert/Warning chances (see `GET /sites` for all 20) |
+| `GET /bulletin/malpe?lang=kn` | SMS-length bulletin (English or Kannada) |
 | `GET /forecast/region/karnataka_coast` | Regional probabilities and area fractions by lead |
 | `GET /forecast/grid?lead=14&field=p_mhw&stride=2` | Gridded field (JSON) |
 | `GET /forecast/map.png?kind=outlook` | Outlook map |
@@ -165,6 +205,9 @@ src/kadalcast/
   forecast.py          operational pipeline     site.py  static site
   api/app.py           FastAPI
 dashboard/app.py       Streamlit
+src/kadalcast/web/     offline-first phone app (HTML, ES5 JS, Workbox config, manifest, icons)
+src/kadalcast/daycache.py  bulletin.py   weak-connectivity pipeline + SMS bulletins
+field/                 field tests: emulated 2G/3G/offline phone, flaky network, 1-core run, API load
 artifacts/             trained models (PyTorch + ONNX), climatology, metrics, event catalogues
 forecast_out/          latest forecast + daily archive
 docs/                  figures, model card, research notes, interview prep
@@ -181,7 +224,9 @@ More in [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md).
   [AWS Open Data registry](https://registry.opendata.aws/noaa-cdr-oceanic/).
 * Hobday et al. (2016) *Prog. Oceanogr.* 141, 227–238; Hobday et al. (2018) *Oceanography* 31(2).
 * Koul et al. (2023) *GRL*, Arabian Sea MHW predictability; Howard et al. (2026) *Environmental Data Science*, U-Net MHW forecasts for the Indian Ocean.
-* Project selection notes: [`docs/PROJECT_RESEARCH.md`](docs/PROJECT_RESEARCH.md).
+* Project selection notes and uniqueness check: [`docs/PROJECT_RESEARCH.md`](docs/PROJECT_RESEARCH.md).
+* Field-readiness measurements: [`docs/FIELD_READINESS.md`](docs/FIELD_READINESS.md).
+* INCOIS [marine heatwave bulletins](https://incois.gov.in/site/mhw_bulletin.jsp) (official monitoring; follow these for advisories).
 
 ## License
 MIT. NOAA OISST data are in the public domain.

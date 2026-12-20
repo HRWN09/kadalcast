@@ -17,7 +17,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from kadalcast.config import REGIONS, ROOT, SITES
+from kadalcast import daycache
+from kadalcast.config import LEVELS, REGIONS, ROOT, SITE_INFO
 from kadalcast.data.build import INDEX_CLIM_PATH, load_climatology
 from kadalcast.data.oisst import fetch_day, list_keys
 from kadalcast.features import LEADS, Cube
@@ -30,6 +31,7 @@ DEFAULT_OUT = ROOT / "forecast_out"
 
 
 def latest_keys(n_days: int = WINDOW_DAYS) -> dict[str, str]:
+    """(Kept for ad-hoc use.) Keys of the newest ``n_days`` OISST files."""
     today = date.today()
     keys: dict[str, str] = {}
     for y in (today.year - 1, today.year):
@@ -55,6 +57,25 @@ def index_anoms(dates: pd.DatetimeIndex, raw_idx: dict[str, np.ndarray]) -> tupl
     return a["nino34"].astype(np.float32), (a["iod_west"] - a["iod_east"]).astype(np.float32)
 
 
+FRESH_MAX_AGE_DAYS = 3  # NOAA preliminary fields normally lag 1-2 days
+
+
+def status_for_age(age: int, report: dict | None) -> dict:
+    if age <= FRESH_MAX_AGE_DAYS:
+        return {"state": "fresh", "reason": None}
+    why = "no network" if report and not report.get("network_ok", True) else "newer satellite days not yet available"
+    return {"state": "stale", "reason": f"latest satellite day is {age} days old ({why})"}
+
+
+def now_level(excess: float) -> str:
+    """INCOIS-style level of an observed value, given degC above the 90th-percentile threshold."""
+    if not np.isfinite(excess) or excess <= LEVELS["watch"]:
+        return "none"
+    if excess > LEVELS["warning"]:
+        return "warning"
+    return "alert" if excess > LEVELS["alert"] else "watch"
+
+
 def nearest_cell(lat: float, lon: float, lats: np.ndarray, lons: np.ndarray, ocean: np.ndarray) -> tuple[int, int]:
     """Nearest *ocean* cell to a point (sites near the coast fall on land cells otherwise)."""
     la, lo = np.meshgrid(lats, lons, indexing="ij")
@@ -64,7 +85,27 @@ def nearest_cell(lat: float, lon: float, lats: np.ndarray, lons: np.ndarray, oce
     return k // len(lons), k % len(lons)
 
 
-def run(out_dir: Path = DEFAULT_OUT, sst_window=None, make_plots: bool = True) -> dict:
+def _mark_stale(out_dir: Path, reason: str, report: dict | None) -> dict:
+    """Keep serving the previous forecast, flagged as stale, when no new window can be built."""
+    prev = out_dir / "latest.json"
+    if not prev.exists():
+        raise daycache.InsufficientData(f"{reason}; and no previous forecast to fall back to")
+    meta = json.loads(prev.read_text())
+    meta["status"] = {"state": "stale", "reason": reason,
+                      "checked_utc": pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%d %H:%M")}
+    meta["data_age_days"] = daycache.age_days(meta["issued"])
+    meta["connectivity"] = report
+    prev.write_text(json.dumps(meta, indent=1, ensure_ascii=False))
+    return meta
+
+
+def run(out_dir: Path = DEFAULT_OUT, sst_window=None, make_plots: bool = True, offline: bool = False) -> dict:
+    """Issue a forecast. Network problems never crash the run:
+
+    * normally: sync the local day cache (only missing days are downloaded) and forecast from it;
+    * ``offline=True`` or no network: forecast from whatever the cache holds (flagged with its data age);
+    * cache too thin: keep the previous forecast and mark it ``stale``.
+    """
     t0 = time.time()
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -73,12 +114,15 @@ def run(out_dir: Path = DEFAULT_OUT, sst_window=None, make_plots: bool = True) -
     ocean = ~land
 
     if sst_window is None:
-        keys = latest_keys()
-        dates, sst, raw_idx = fetch_window(keys)
-        source_keys = list(keys.values())
+        rep = daycache.SyncReport(network_ok=False, errors=["offline mode"]) if offline else daycache.sync()
+        report = rep.as_dict()
+        try:
+            dates, sst, raw_idx, window_info = daycache.assemble_window()
+        except daycache.InsufficientData as e:
+            return _mark_stale(out_dir, str(e), report)
     else:  # injected data (tests / offline replays)
         dates, sst, raw_idx = sst_window
-        source_keys = []
+        report, window_info = None, {"interpolated_days": 0, "preliminary_days": 0}
     nino, dmi = index_anoms(dates, raw_idx)
     d = doy366(dates) - 1
     ssta = (sst - clim["clim"][d]).astype(np.float32)
@@ -97,7 +141,9 @@ def run(out_dir: Path = DEFAULT_OUT, sst_window=None, make_plots: bool = True) -
     thr_anom = cube.thr_anom[tgt_doy]
     p_mhw = Forecaster.mixture_exceed(mus, sgs, thr_anom)  # P(SST > 90th-pct threshold)
     p_strong = Forecaster.mixture_exceed(mus, sgs, 2 * thr_anom)  # P(Strong or worse, Hobday 2018)
-    for a in (mu, sigma, p_mhw, p_strong):
+    # INCOIS-style levels: Watch = above threshold, Alert = +0.5 degC above it, Warning = +1 degC above it.
+    p_level = {name: Forecaster.mixture_exceed(mus, sgs, thr_anom + off) for name, off in LEVELS.items()}
+    for a in (mu, sigma, p_mhw, p_strong, *p_level.values()):
         a[:, land] = np.nan
 
     # Current observed state (Hobday events within the window)
@@ -123,11 +169,12 @@ def run(out_dir: Path = DEFAULT_OUT, sst_window=None, make_plots: bool = True) -
             "mean_ssta_forecast": [round(float(np.nanmean(mu[k][m])), 3) for k in range(len(LEADS))],
         }
     sites = {}
-    for name, (la, lo) in SITES.items():
+    for sid, (name, name_kn, state, la, lo) in SITE_INFO.items():
         r, c = nearest_cell(la, lo, lats, lons, ocean)
         thr_sst = clim["thresh"][tgt_doy, r, c]
         clim_sst = clim["clim"][tgt_doy, r, c]
-        sites[name] = {
+        sites[sid] = {
+            "name": name, "name_kn": name_kn, "state": state,
             "lat": float(lats[r]), "lon": float(lons[c]),
             "now_sst": round(float(sst[-1, r, c]), 2), "now_ssta": round(float(ssta[-1, r, c]), 2),
             "now_threshold_sst": round(float(clim["thresh"][d[-1], r, c]), 2),
@@ -140,13 +187,21 @@ def run(out_dir: Path = DEFAULT_OUT, sst_window=None, make_plots: bool = True) -
             "climatology_sst": [round(float(v), 2) for v in clim_sst],
             "prob_mhw": [round(float(v), 3) for v in p_mhw[:, r, c]],
             "prob_strong": [round(float(v), 3) for v in p_strong[:, r, c]],
+            "prob_alert": [round(float(v), 3) for v in p_level["alert"][:, r, c]],
+            "prob_warning": [round(float(v), 3) for v in p_level["warning"][:, r, c]],
+            "now_level": now_level(float(sst[-1, r, c] - clim["thresh"][d[-1], r, c])),
         }
 
     meta = {
         "issued": str(issue.date()),
         "generated_utc": pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%d %H:%M"),
         "data_window": [str(dates[0].date()), str(issue.date())],
-        "preliminary_days_used": int(sum("_preliminary" in k for k in source_keys)),
+        "preliminary_days_used": int(window_info.get("preliminary_days", 0)),
+        "interpolated_days": int(window_info.get("interpolated_days", 0)),
+        "status": status_for_age(daycache.age_days(str(issue.date())), report),
+        "data_age_days": daycache.age_days(str(issue.date())),
+        "connectivity": report,
+        "levels_degc_above_threshold": LEVELS,
         "leads": list(LEADS),
         "target_dates": [str(t.date()) for t in tgt_dates],
         "model": f"KadalCast probabilistic U-Net ensemble ({len(fc.paths)} members, ONNX)",
@@ -161,11 +216,15 @@ def run(out_dir: Path = DEFAULT_OUT, sst_window=None, make_plots: bool = True) -
                         land=land, leads=np.array(LEADS), issued=np.array(str(issue.date())))
     if make_plots:
         plot_outlook(out_dir, meta, lats, lons, land, ssta[-1], cat_now, p_mhw)
+    from kadalcast.bulletin import all_bulletins
+
+    meta["bulletins"] = all_bulletins(meta)
     meta["runtime_sec"] = round(time.time() - t0, 1)
-    (out_dir / "latest.json").write_text(json.dumps(meta, indent=1))
+    (out_dir / "latest.json").write_text(json.dumps(meta, indent=1, ensure_ascii=False))
     arch = out_dir / "archive"
     arch.mkdir(exist_ok=True)
-    (arch / f"{issue.date()}.json").write_text(json.dumps({k: meta[k] for k in ("issued", "regions", "sites")}))
+    (arch / f"{issue.date()}.json").write_text(
+        json.dumps({k: meta[k] for k in ("issued", "regions", "sites")}, ensure_ascii=False))
     return meta
 
 
@@ -205,9 +264,12 @@ def plot_outlook(out_dir, meta, lats, lons, land, ssta_now, cat_now, p_mhw):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(DEFAULT_OUT))
+    ap.add_argument("--offline", action="store_true", help="no network: forecast from the local day cache only")
     a = ap.parse_args()
-    meta = run(Path(a.out))
-    print(json.dumps({"issued": meta["issued"], "runtime_sec": meta["runtime_sec"],
+    meta = run(Path(a.out), offline=a.offline)
+    print(json.dumps({"issued": meta["issued"], "status": meta["status"]["state"],
+                      "data_age_days": meta["data_age_days"], "runtime_sec": meta.get("runtime_sec"),
+                      "downloaded_mb": round((meta.get("connectivity") or {}).get("bytes_downloaded", 0) / 1e6, 2),
                       "karnataka_now": meta["regions"]["karnataka_coast"]["now_fraction_in_mhw"],
                       "karnataka_p_mhw_day14": meta["regions"]["karnataka_coast"]["mean_prob_mhw"][13]}, indent=1))
 

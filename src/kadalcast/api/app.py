@@ -15,10 +15,10 @@ import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel
 
-from kadalcast.config import ARTIFACTS_DIR, REGIONS, ROOT, SITES
+from kadalcast.config import ARTIFACTS_DIR, REGIONS, ROOT, SITE_INFO
 
 FORECAST_DIR = Path(os.environ.get("KADALCAST_FORECAST_DIR", ROOT / "forecast_out"))
 EVENTS_DIR = ARTIFACTS_DIR / "events"
@@ -126,7 +126,28 @@ def forecast_map(kind: str = Query("outlook", pattern="^(outlook|now)$")):
 
 @app.get("/sites")
 def sites():
-    return {k: {"lat": v[0], "lon": v[1]} for k, v in SITES.items()}
+    return {k: {"name": v[0], "name_kn": v[1], "state": v[2], "lat": v[3], "lon": v[4]} for k, v in SITE_INFO.items()}
+
+
+@app.get("/forecast/site/{site_id}")
+def forecast_site(site_id: str):
+    """Full 28-day forecast for a named harbour / reef (see /sites)."""
+    meta = _load_meta()
+    if site_id not in meta["sites"]:
+        raise HTTPException(404, f"unknown site; choose from {list(meta['sites'])}")
+    return {"issued": meta["issued"], "status": meta.get("status"), "data_age_days": meta.get("data_age_days"),
+            "target_dates": meta["target_dates"], **meta["sites"][site_id]}
+
+
+@app.get("/bulletin/{site_id}", response_class=PlainTextResponse)
+def bulletin(site_id: str, lang: str = Query("en", pattern="^(en|kn)$")):
+    """SMS-length text bulletin (English <=160 chars; Kannada <=140 chars) for forwarding by SMS/WhatsApp."""
+    from kadalcast.bulletin import make_text
+
+    meta = _load_meta()
+    if site_id not in meta["sites"]:
+        raise HTTPException(404, "unknown site")
+    return make_text(meta, site_id, lang)
 
 
 @app.get("/history/events/{region}")

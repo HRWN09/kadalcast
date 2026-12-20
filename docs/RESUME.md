@@ -16,6 +16,9 @@ can defend every one in an interview.
   for LightGBM** and cut RMSE **14–19% vs persistence** at 2–4-week leads, with well-calibrated probabilities.
 - Designed a **climate-shift augmentation** and a **Gaussian-NLL + Brier-style hybrid loss** to handle the warming
   distribution shift. Verified with proper scoring rules (Brier, CRPS, ROC-AUC, reliability) over ~2,800 daily forecasts.
+- Built an **offline-first progressive web app** for fishers (Workbox service worker, Kannada/English, SMS-length
+  bulletins). Field-tested on an emulated budget phone: **3 s on 2G, 10.6 KB first load, opens fully offline**.
+  The daily data update needs only 1.6 MB and survives 25% dropped connections.
 - Deployed it as a **live service**: ONNX inference in ~7 s, a **FastAPI** REST API, a **Streamlit** dashboard, and a
   **daily GitHub Actions pipeline** that publishes forecasts to GitHub Pages. Found that Karnataka-coast heatwave days
   rose **~10× (13 → 133 days/yr)** since the 1980s.
@@ -23,13 +26,13 @@ can defend every one in an interview.
 ## Bullets: compact version (2 lines)
 - Built KadalCast, a marine-heatwave early-warning system for the Arabian Sea: streamed 45 yrs of NOAA satellite SST
   (16k+ files) from AWS, trained a probabilistic U-Net ensemble forecasting 1–28 days ahead for 9,145 grid cells.
-- Beat LightGBM and statistical baselines on a held-out 2019–26 test (14-day Brier skill 0.44 vs 0.30); shipped
-  ONNX + FastAPI + Streamlit with a daily GitHub Actions forecast published to the web.
+- Beat LightGBM and statistical baselines on a held-out 2019–26 test (14-day Brier skill 0.44 vs 0.30); shipped an
+  offline-first Kannada/English PWA (3 s on 2G, works offline) + FastAPI, updated daily by GitHub Actions.
 
 ## Skills this project evidences (for the skills section / ATS keywords)
 Deep learning (U-Net, probabilistic regression, ensembles) · time-series and spatio-temporal forecasting ·
 geospatial data (netCDF, xarray, gridded satellite data) · LightGBM / gradient boosting · model evaluation and
-calibration · data pipelines on cloud object storage (AWS S3 Open Data) · ONNX model deployment · FastAPI ·
+calibration · data pipelines on cloud object storage (AWS S3 Open Data) · ONNX model deployment · progressive web apps / service workers (Workbox) · offline-first design · FastAPI ·
 Streamlit · CI/CD with GitHub Actions · Docker · pytest
 
 ## LinkedIn post (draft)

@@ -14,3 +14,4 @@ artifacts/baselines.npz
 artifacts/eval_maps.npz
 artifacts/*_history.json.bak
 artifacts/*_state.pt
+node_modules/

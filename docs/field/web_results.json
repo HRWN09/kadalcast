@@ -1,0 +1,62 @@
+{
+ "profiles": {
+  "2G (EDGE) 250 kbps, 800 ms RTT": {
+   "cpu_slowdown": 6,
+   "cold_first_content_ms": 1113,
+   "cold_app_ready_ms": 3040,
+   "cold_fcp_ms": 1064,
+   "cold_bytes": 10594,
+   "cold_requests": 3,
+   "repeat_app_ready_ms": 441,
+   "repeat_bytes_over_network": 0,
+   "js_heap_mb": 10
+  },
+  "Slow 3G 400 kbps, 400 ms RTT": {
+   "cpu_slowdown": 6,
+   "cold_first_content_ms": 746,
+   "cold_app_ready_ms": 1661,
+   "cold_fcp_ms": 604,
+   "cold_bytes": 10594,
+   "cold_requests": 3,
+   "repeat_app_ready_ms": 468,
+   "repeat_bytes_over_network": 0,
+   "js_heap_mb": 10
+  },
+  "4G 9 Mbps, 60 ms RTT": {
+   "cpu_slowdown": 1,
+   "cold_first_content_ms": 123,
+   "cold_app_ready_ms": 320,
+   "cold_fcp_ms": 104,
+   "cold_bytes": 10594,
+   "cold_requests": 3,
+   "repeat_app_ready_ms": 84,
+   "repeat_bytes_over_network": 0,
+   "js_heap_mb": 10
+  }
+ },
+ "checks": {
+  "lie_fi": {
+   "app_usable_ms": 333,
+   "note": "data.json held for 60 s by the server; app paints from saved copy, SW falls back after 4 s"
+  },
+  "offline_reload": {
+   "works": true,
+   "app_ready_ms": 239,
+   "offline_banner_shown": true,
+   "download_time_shown": "Downloaded 20 Dec 13:29",
+   "sites_available": 20
+  },
+  "kannada": {
+   "switched": true,
+   "works_offline": true
+  },
+  "stale_banner": {
+   "shown": true,
+   "text": "This forecast is 6 days old."
+  },
+  "no_javascript": {
+   "forecast_table_rows": 7,
+   "has_malpe": true
+  }
+ }
+}

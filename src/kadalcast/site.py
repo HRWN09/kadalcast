@@ -17,7 +17,7 @@ TEMPLATE = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KadalCast: Arabian Sea marine-heatwave outlook</title>
+<title>KadalCast: detailed Arabian Sea marine-heatwave outlook</title>
 <meta name="description" content="Daily 4-week marine-heatwave forecasts for the Arabian Sea and the Karnataka coast from NOAA satellite SST and a probabilistic U-Net.">
 <style>
 .viz-root{color-scheme:light;--surface-1:#ffffff;--surface-2:#f7f7f5;--text-primary:#191919;--text-secondary:#666666;
@@ -47,6 +47,7 @@ footer{color:var(--text-secondary);font-size:13px;margin-top:40px}a{color:var(--
 </head>
 <body class="viz-root">
 <main>
+<p style="margin:0 0 8px"><a href="index.html">← Simple view for phones (works offline)</a></p>
 <h1>🌊 KadalCast</h1>
 <p class="sub">Marine-heatwave early warning for the Arabian Sea and the Karnataka coast. Forecast issued <b id="issued"></b>
 from NOAA OISST v2.1 satellite sea-surface temperature; updated automatically every day.</p>
@@ -130,7 +131,7 @@ function siteChart(name){
   $('#site-table').innerHTML=`<tr><th>Now</th><th>SST today</th><th>Threshold today</th>${[7,14,21,28].map(L=>`<th>P(MHW) day ${L}</th>`).join('')}</tr>
    <tr><td>${s.now_category}</td><td>${s.now_sst.toFixed(2)} °C</td><td>${s.now_threshold_sst.toFixed(2)} °C</td>${[7,14,21,28].map(L=>`<td>${pct(s.prob_mhw[L-1])}</td>`).join('')}</tr>`;
 }
-const sel=$('#site'); Object.keys(META.sites).forEach(n=>{const o=document.createElement('option');o.textContent=n;sel.appendChild(o)});
+const sel=$('#site'); Object.keys(META.sites).forEach(id=>{const o=document.createElement('option');o.value=id;o.textContent=META.sites[id].name+' ('+META.sites[id].state+')';if(id==='malpe')o.selected=true;sel.appendChild(o)});
 sel.addEventListener('change',()=>siteChart(sel.value));
 function draw(){regChart();siteChart(sel.value)} draw(); window.addEventListener('resize',draw);
 </script>
@@ -139,11 +140,67 @@ function draw(){regChart();siteChart(sel.value)} draw(); window.addEventListener
 """
 
 
+WEB_DIR = Path(__file__).resolve().parent / "web"
+KARNATAKA_ORDER = ("Karnataka",)
+
+
+def data_json(meta: dict) -> dict:
+    """Compact payload for the Lite app (~10 KB): integers for percentages, short keys."""
+    pct = lambda a: [int(round(100 * v)) for v in a]  # noqa: E731
+    sites = []
+    for sid, x in meta["sites"].items():
+        sites.append({"id": sid, "n": x["name"], "k": x["name_kn"], "st": x["state"], "sst": x["now_sst"],
+                      "a": x["now_ssta"], "thr": x["now_threshold_sst"], "lvl": x.get("now_level", "none"),
+                      "p": pct(x["prob_mhw"]), "pa": pct(x.get("prob_alert", [0] * 28))})
+    return {"v": 1, "issued": meta["issued"], "gen": meta.get("generated_utc"), "status": meta.get("status"),
+            "sites": sites, "b": meta.get("bulletins", {}),
+            "r": {k: {"now": v["now_fraction_in_mhw"], "p": pct(v["mean_prob_mhw"])} for k, v in meta["regions"].items()}}
+
+
+def prerender(meta: dict) -> str:
+    """Server-rendered table so the page is useful before (or without) JavaScript, e.g. on proxy browsers."""
+    from kadalcast.bulletin import week_probs
+
+    levels = {"none": "Normal / ಸಾಮಾನ್ಯ", "watch": "Watch / ನಿಗಾ", "alert": "Alert / ಎಚ್ಚರ", "warning": "Warning / ಎಚ್ಚರಿಕೆ"}
+    rows = []
+    for x in meta["sites"].values():
+        if x["state"] not in KARNATAKA_ORDER:
+            continue
+        w = week_probs(x["prob_mhw"])
+        rows.append(f"<tr><td>{x['name']}<br><small>{x['name_kn']}</small></td><td>{levels[x.get('now_level', 'none')]}</td>"
+                    + "".join(f"<td>{round(100 * v)}%</td>" for v in w) + "</tr>")
+    return (f'<section class="card"><h2>Karnataka coast · ಕರ್ನಾಟಕ ಕರಾವಳಿ</h2>'
+            f'<p class="k">Satellite data up to {meta["issued"]} · chance of heatwave conditions by week</p>'
+            '<table class="pre"><tr><th>Harbour</th><th>Now</th><th>W1</th><th>W2</th><th>W3</th><th>W4</th></tr>'
+            + "".join(rows) + '</table></section>'
+            '<p class="foot">Loading the full app… <a href="details.html">Detailed maps</a></p>')
+
+
+def run_workbox(out_dir: Path) -> str:
+    """Generate the service worker with Workbox if Node is available; otherwise write a minimal fallback SW."""
+    import hashlib
+    import os
+    import subprocess
+
+    cfg = WEB_DIR / "workbox-config.cjs"
+    if shutil.which("npx") and (ROOT / "node_modules" / "workbox-cli").exists():
+        env = {**os.environ, "KC_SITE_DIR": str(out_dir)}
+        r = subprocess.run(["npx", "--no-install", "workbox", "generateSW", str(cfg)], cwd=ROOT, env=env,
+                           capture_output=True, text=True)
+        if r.returncode == 0 and (out_dir / "sw.js").exists():
+            return "workbox"
+    rev = hashlib.sha1(b"".join((out_dir / f).read_bytes() for f in ("index.html", "app.js"))).hexdigest()[:10]
+    (out_dir / "sw.js").write_text((WEB_DIR / "sw-fallback.js").read_text().replace("__REV__", rev))
+    return "fallback"
+
+
 def build(forecast_dir: Path, out_dir: Path) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     meta = json.loads((forecast_dir / "latest.json").read_text())
-    html = TEMPLATE.replace("__META__", json.dumps(meta))
-    (out_dir / "index.html").write_text(html)
+    # 1) detailed analyst page
+    html = TEMPLATE.replace("__META__", json.dumps({k: v for k, v in meta.items() if k != "bulletins"},
+                                                    ensure_ascii=False))
+    (out_dir / "details.html").write_text(html)
     for f in ("outlook.png", "now.png", "latest.json"):
         if (forecast_dir / f).exists():
             shutil.copy(forecast_dir / f, out_dir / f)
@@ -152,7 +209,18 @@ def build(forecast_dir: Path, out_dir: Path) -> Path:
             shutil.copy(FIGURES_DIR / f, out_dir / f)
     if (ARTIFACTS_DIR / "metrics.json").exists():
         shutil.copy(ARTIFACTS_DIR / "metrics.json", out_dir / "metrics.json")
+    # 2) offline-first Lite app (the landing page)
+    (out_dir / "index.html").write_text((WEB_DIR / "index.html").read_text().replace("__PRERENDER__", prerender(meta)))
+    shutil.copy(WEB_DIR / "app.js", out_dir / "app.js")
+    shutil.copy(WEB_DIR / "manifest.webmanifest", out_dir / "manifest.webmanifest")
+    (out_dir / "icons").mkdir(exist_ok=True)
+    for f in (WEB_DIR / "icons").glob("*.png"):
+        shutil.copy(f, out_dir / "icons" / f.name)
+    (out_dir / "data.json").write_text(json.dumps(data_json(meta), ensure_ascii=False, separators=(",", ":")))
+    (out_dir / "bulletin.txt").write_text("\n\n".join(f"{v['en']}\n{v['kn']}" for v in meta.get("bulletins", {}).values()))
     (out_dir / ".nojekyll").write_text("")
+    kind = run_workbox(out_dir)
+    print(f"service worker: {kind}")
     return out_dir / "index.html"
 
 

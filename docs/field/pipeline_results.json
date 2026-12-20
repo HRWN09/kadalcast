@@ -1,0 +1,53 @@
+{
+ "cold_start": {
+  "days_fetched": 90,
+  "failed": 0,
+  "downloaded_mb": 137.3,
+  "wall_s": 8.0,
+  "cache_on_disk_mb": 1.24
+ },
+ "daily_update": {
+  "days_fetched": 1,
+  "downloaded_mb": 1.59,
+  "wall_s": 0.9
+ },
+ "daily_update_2g": {
+  "link": "250 kbps (simulated)",
+  "days_fetched": 1,
+  "downloaded_mb": 1.59,
+  "wall_s": 51.9
+ },
+ "flaky_25pct": {
+  "connections_dropped": 34,
+  "days_fetched": 90,
+  "days_failed": 0,
+  "wall_s": 14.7,
+  "window_usable": true,
+  "window_info": {
+   "interpolated_days": 0,
+   "preliminary_days": 21,
+   "window": [
+    "2026-09-20",
+    "2026-12-18"
+   ]
+  }
+ },
+ "forecast_offline_4threads": {
+  "exit": 0,
+  "wall_s": 2.62,
+  "peak_rss_mb": 374.9
+ },
+ "forecast_offline_1core_1thread": {
+  "exit": 0,
+  "wall_s": 2.64,
+  "peak_rss_mb": 374.8
+ },
+ "forecast_offline_status": {
+  "issued": "2026-12-18",
+  "status": {
+   "state": "fresh",
+   "reason": null
+  },
+  "network_ok": false
+ }
+}

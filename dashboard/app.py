@@ -82,7 +82,8 @@ with tab_live:
         fig.add_trace(go.Contour(z=land, x=g["lons"], y=g["lats"], showscale=False, contours=dict(start=0.5, end=0.5),
                                  line=dict(color="#8c887f", width=1), hoverinfo="skip",
                                  colorscale=[[0, "rgba(0,0,0,0)"], [1, "rgba(217,214,207,1)"]], contours_coloring="fill"))
-        for name, s in meta["sites"].items():
+        for s in meta["sites"].values():
+            name = s["name"]
             fig.add_trace(go.Scatter(x=[s["lon"]], y=[s["lat"]], mode="markers", name=name, showlegend=False,
                                      marker=dict(size=9, color=ORANGE, line=dict(color="white", width=1.5)),
                                      hovertemplate=f"{name}<br>P(MHW) day {lead}: {s['prob_mhw'][kk]:.0%}<extra></extra>"))
@@ -91,9 +92,9 @@ with tab_live:
         fig.update_yaxes(scaleanchor="x", title="Latitude")
         fig.update_xaxes(title="Longitude")
         st.plotly_chart(fig, use_container_width=True)
-        rows = [{"Site": n, "Now": s["now_category"], "SST now (°C)": s["now_sst"],
+        rows = [{"Site": s["name"], "State": s["state"], "Now": s["now_category"], "SST now (°C)": s["now_sst"],
                  **{f"P(MHW) d{L}": f"{s['prob_mhw'][L-1]:.0%}" for L in (7, 14, 21, 28)}}
-                for n, s in meta["sites"].items()]
+                for s in meta["sites"].values()]
         st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
         st.caption(f"Niño-3.4 anomaly (vs fixed 1983–2012 baseline) {meta['climate_indices_now']['nino34_anom']:+.2f} °C · "
                    f"IOD (DMI) {meta['climate_indices_now']['dmi']:+.2f} °C · data window "
@@ -102,8 +103,11 @@ with tab_live:
 # ---------------------------------------------------------------- site
 with tab_site:
     if meta is not None:
-        name = st.selectbox("Site", list(meta["sites"]))
-        s = meta["sites"][name]
+        ids = list(meta["sites"])
+        sid = st.selectbox("Site", ids, index=ids.index("malpe") if "malpe" in ids else 0,
+                           format_func=lambda k: f"{meta['sites'][k]['name']} ({meta['sites'][k]['state']})")
+        s = meta["sites"][sid]
+        name = s["name"]
         dates = pd.to_datetime(meta["target_dates"])
         fig = go.Figure()
         fig.add_trace(go.Scatter(x=dates, y=s["sst_p90"], line=dict(width=0), showlegend=False, hoverinfo="skip"))

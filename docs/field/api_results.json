@@ -1,0 +1,11 @@
+{
+ "requests": 4000,
+ "concurrency": 64,
+ "workers": 2,
+ "cpu": 4,
+ "errors": 0,
+ "throughput_rps": 468.5,
+ "p50_ms": 119.3,
+ "p95_ms": 189.6,
+ "p99_ms": 885.5
+}

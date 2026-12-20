@@ -1,0 +1,11 @@
+{
+  "name": "kadalcast-web",
+  "private": true,
+  "description": "Build tooling for the KadalCast offline-first web app (service worker via Workbox).",
+  "scripts": {
+    "build:sw": "workbox generateSW src/kadalcast/web/workbox-config.cjs"
+  },
+  "devDependencies": {
+    "workbox-cli": "^7.4.0"
+  }
+}

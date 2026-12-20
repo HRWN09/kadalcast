@@ -50,8 +50,12 @@ class Forecaster:
     * ``exceed_prob``     -> mixture probability of exceeding ``thr`` (mean of member probabilities)
     """
 
-    def __init__(self, paths: Path | list[Path] | None = None, threads: int = 4):
+    def __init__(self, paths: Path | list[Path] | None = None, threads: int | None = None):
+        import os
+
         import onnxruntime as ort
+
+        threads = threads or int(os.environ.get("KADALCAST_THREADS", "4"))
 
         if paths is None:
             paths = deployed_members()
