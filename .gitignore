@@ -4,8 +4,8 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 *.egg-info/
-data/
-site/
+/data/
+/site/
 .DS_Store
 .ipynb_checkpoints/
 *.tmp.*
@@ -15,3 +15,4 @@ artifacts/eval_maps.npz
 artifacts/*_history.json.bak
 artifacts/*_state.pt
 node_modules/
+/build/

@@ -43,5 +43,8 @@ target-version = "py310"
 select = ["E", "F", "W", "I", "B", "UP"]
 ignore = ["E501", "E731", "B905", "B023", "E741"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["kadalcast"]
+
 [tool.setuptools.package-data]
 kadalcast = ["web/*.html", "web/*.js", "web/*.cjs", "web/*.webmanifest", "web/icons/*.png"]
