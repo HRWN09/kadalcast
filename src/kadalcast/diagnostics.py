@@ -52,7 +52,7 @@ def fit_isotonic_binned(p: np.ndarray, o: np.ndarray, n_bins: int = N_BINS) -> t
 def load_calibration():
     if not CAL_PATH.exists():
         return None
-    c = json.loads(CAL_PATH.read_text())
+    c = json.loads(CAL_PATH.read_text(encoding="utf-8"))
     return c if c.get("enabled") else None
 
 
@@ -177,7 +177,7 @@ def main() -> None:
     helps = all(cal_res[r]["mean_brier_change_pct"] < 0 for r in regions)
     cal["enabled"] = bool(helps)
     cal["test_verdict"] = {r: cal_res[r]["mean_brier_change_pct"] for r in regions}
-    CAL_PATH.write_text(json.dumps(cal, indent=1))
+    CAL_PATH.write_text(json.dumps(cal, indent=1), encoding="utf-8")
     out["calibration"] = {**cal_res,
                           "deployed": bool(helps)}
 
@@ -259,8 +259,8 @@ def main() -> None:
         imp[g] = [round(100 * (b[j] / base[j] - 1), 2) for j in range(len(KEY_LEADS))]
         print(f"  importance {g}: {imp[g]}", flush=True)
     out["permutation_importance_pct_brier_increase"] = {"leads": list(KEY_LEADS), "n_issues": len(imp_idx), **imp}
-    (ARTIFACTS_DIR / "diagnostics.json").write_text(json.dumps(out, indent=1))
-    (ARTIFACTS_DIR / "diagnostics_reliability.json").write_text(json.dumps(rel))
+    (ARTIFACTS_DIR / "diagnostics.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
+    (ARTIFACTS_DIR / "diagnostics_reliability.json").write_text(json.dumps(rel), encoding="utf-8")
     print(json.dumps({k: v for k, v in out.items() if k not in ("bss_by_target_month",)}, indent=1))
     plots(out, rel, bss_map)
     print(f"done in {(time.time()-t0)/60:.1f} min")
@@ -407,8 +407,8 @@ def plots(out: dict, rel: dict, bss_map: np.ndarray) -> None:
 
 def replot() -> None:
     """Re-draw the figures from saved results (no recomputation)."""
-    out = json.loads((ARTIFACTS_DIR / "diagnostics.json").read_text())
-    rel = json.loads((ARTIFACTS_DIR / "diagnostics_reliability.json").read_text())
+    out = json.loads((ARTIFACTS_DIR / "diagnostics.json").read_text(encoding="utf-8"))
+    rel = json.loads((ARTIFACTS_DIR / "diagnostics_reliability.json").read_text(encoding="utf-8"))
     plots(out, rel, np.load(ARTIFACTS_DIR / "bss_map_lead14.npy"))
 
 

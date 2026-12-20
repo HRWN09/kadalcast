@@ -213,7 +213,7 @@ def main() -> None:
     fig.savefig(FIGURES_DIR / "karnataka_mhw_calendar.png")
     plt.close(fig)
 
-    (ARTIFACTS_DIR / "analysis_summary.json").write_text(json.dumps(summary, indent=1, default=str))
+    (ARTIFACTS_DIR / "analysis_summary.json").write_text(json.dumps(summary, indent=1, default=str), encoding="utf-8")
     print(json.dumps({k: v for k, v in summary.items() if not isinstance(v, (dict, list))}, indent=1))
 
 

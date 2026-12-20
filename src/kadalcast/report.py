@@ -204,7 +204,7 @@ def training_curves():
     fig, axes = plt.subplots(1, len(runs), figsize=(6 * len(runs), 3.8), sharey=True)
     axes = np.atleast_1d(axes)
     for ax, (tag, title) in zip(axes, runs):
-        h = pd.DataFrame(json.loads((ARTIFACTS_DIR / f"{tag}_history.json").read_text()))
+        h = pd.DataFrame(json.loads((ARTIFACTS_DIR / f"{tag}_history.json").read_text(encoding="utf-8")))
         ax.plot(h.epoch, h.train_loss, color=C["blue"], label="Training loss")
         ax.plot(h.epoch, h.val_loss, color=C["orange"], label="Validation loss (2015–2018)")
         b = h.loc[h.val_loss.idxmin()]
@@ -226,7 +226,7 @@ def main():
     warnings.filterwarnings("ignore")
     style()
     training_curves()
-    m = json.loads((ARTIFACTS_DIR / "metrics.json").read_text())
+    m = json.loads((ARTIFACTS_DIR / "metrics.json").read_text(encoding="utf-8"))
     with np.load(ARTIFACTS_DIR / "eval_maps.npz") as z:
         maps = {k: z[k] for k in z.files}
     skill_vs_lead(m)
@@ -234,7 +234,7 @@ def main():
     reliability(maps, m)
     acc_gain_map(maps)
     extra = {"karnataka_timeseries_corr": karnataka_timeseries(), "case_study": case_study()}
-    (ARTIFACTS_DIR / "report_extras.json").write_text(json.dumps(extra, indent=1))
+    (ARTIFACTS_DIR / "report_extras.json").write_text(json.dumps(extra, indent=1), encoding="utf-8")
     print(json.dumps(extra, indent=1))
 
 

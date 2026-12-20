@@ -98,7 +98,7 @@ def test_offline_forecast_from_cache_and_stale_fallback(cache, tmp_path):
         p.unlink()
     meta2 = run(out, offline=True, make_plots=False)
     assert meta2["status"]["state"] == "stale" and meta2["issued"] == "2026-12-18"
-    assert json.loads((out / "latest.json").read_text())["status"]["state"] == "stale"
+    assert json.loads((out / "latest.json").read_text(encoding="utf-8"))["status"]["state"] == "stale"
 
 
 def test_bulletins_fit_sms_limits():

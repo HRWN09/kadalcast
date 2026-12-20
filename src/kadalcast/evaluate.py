@@ -101,7 +101,7 @@ def main() -> None:
 
         gbm = {L: (lgb.Booster(model_file=str(ARTIFACTS_DIR / "gbm" / f"reg_lead{L:02d}.txt")),
                    lgb.Booster(model_file=str(ARTIFACTS_DIR / "gbm" / f"clf_lead{L:02d}.txt")),
-                   float((ARTIFACTS_DIR / "gbm" / f"reg_lead{L:02d}_sigma.txt").read_text()))
+                   float((ARTIFACTS_DIR / "gbm" / f"reg_lead{L:02d}_sigma.txt").read_text(encoding="utf-8")))
                for L in GBM_LEADS}
         gbm_li = [LEADS.index(L) for L in GBM_LEADS]
 
@@ -189,7 +189,7 @@ def main() -> None:
                 out["crpss_vs_damped"] = _to_jsonable(skill(res["crps"], ref_d["crps"][li]))
                 out["crpss_vs_climatology"] = _to_jsonable(skill(res["crps"], ref_c["crps"][li]))
     out_name = args.out or ("metrics.json" if args.split == "test" else "metrics_val.json")
-    (ARTIFACTS_DIR / out_name).write_text(json.dumps(results, indent=1))
+    (ARTIFACTS_DIR / out_name).write_text(json.dumps(results, indent=1), encoding="utf-8")
     if args.split == "val":
         print(f"evaluation done in {(time.time()-t0)/60:.1f} min -> {out_name}")
         summary_table(results, write=False)

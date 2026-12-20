@@ -120,7 +120,7 @@ def main() -> None:
             rng.choice(train_idx, size=min(args.samples_per_epoch, len(train_idx)), replace=False)
         best, start_epoch = float(ck["val_loss"]), done + 1
         if hist_path.exists():
-            history = [h for h in json.loads(hist_path.read_text()) if h["epoch"] <= done]
+            history = [h for h in json.loads(hist_path.read_text(encoding="utf-8")) if h["epoch"] <= done]
         print(f"warm-started from {args.init_from} at epoch {done} (val {best:.4f}); optimizer moments reset",
               flush=True)
     for epoch in range(start_epoch, args.epochs + 1):
@@ -152,7 +152,7 @@ def main() -> None:
             flag = " *"
         print(f"ep {epoch:02d} train {tr[0]:.4f} (nll {tr[1]:.4f} bce {tr[2]:.4f}) | val {va[0]:.4f} "
               f"(nll {va[1]:.4f} bce {va[2]:.4f}) | {rec['sec']:.0f}s{flag}", flush=True)
-        hist_path.write_text(json.dumps(history, indent=1))
+        hist_path.write_text(json.dumps(history, indent=1), encoding="utf-8")
         torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
                     "rng": rng.bit_generator.state, "torch_rng": torch.get_rng_state(), "history": history,
                     "best": best, "epoch": epoch}, state_path)

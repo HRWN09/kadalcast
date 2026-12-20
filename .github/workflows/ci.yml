@@ -34,3 +34,22 @@ jobs:
           python -m kadalcast.site --forecast forecast_out --out site
           npm install --no-save playwright@1
           node field/field_test.cjs site field_results.json field_screens
+
+  windows:
+    # The laptop path: runtime + dashboard + tests on Windows (UTF-8 handling, paths, process pools).
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install (no PyTorch: model tests skip, ONNX inference is exercised)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dashboard,dev]"
+      - name: Tests
+        run: pytest -q
+      - name: Offline forecast + site build from committed artifacts
+        run: |
+          python -m kadalcast.site --forecast forecast_out --out site

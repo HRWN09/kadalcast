@@ -164,6 +164,9 @@ flowchart LR
 | Field delivery | Offline-first PWA (Workbox), Kannada/English, SMS bulletins, rolling day cache with offline/stale fallback, field tests on emulated 2G/3G/offline. | `web/`, `daycache.py`, `bulletin.py`, `field/` |
 
 ## Quick start on your laptop
+> Step-by-step for **Windows** (PowerShell) and macOS/Linux, including running the phone app on your own phone:
+> [`docs/SETUP_LAPTOP.md`](docs/SETUP_LAPTOP.md)
+
 
 ```bash
 git clone https://github.com/<you>/kadalcast.git && cd kadalcast
@@ -176,7 +179,7 @@ python -m kadalcast.site                # build the phone app + detailed page in
 python field/serve.py site 8080         # open http://127.0.0.1:8080 (try it, then switch your network off)
 streamlit run dashboard/app.py          # dashboard  -> http://localhost:8501
 uvicorn kadalcast.api.app:app --reload  # REST API   -> http://127.0.0.1:8000/docs
-pytest -q                               # 22 tests, run offline
+pytest -q                               # 23 tests, run offline
 ```
 
 The trained model, climatology, LightGBM models, event catalogues, metrics and a forecast are committed, so the

@@ -13,7 +13,7 @@ BOOK = ROOT / "docs" / "book"
 chapters = sorted(BOOK.glob("[0-9][0-9]_*.md"))
 parts = []
 for i, ch in enumerate(chapters):
-    md = ch.read_text()
+    md = ch.read_text(encoding="utf-8")
     # image paths are relative to docs/book; make them relative to docs/book as well (HTML lives there)
     html = markdown.markdown(md, extensions=["tables", "fenced_code", "sane_lists"])
     parts.append(f'<section class="chapter{" first" if i == 0 else ""}">{html}</section>')
@@ -33,7 +33,7 @@ blockquote { border-left: 3pt solid #84b9f3; margin: 6pt 0; padding: 2pt 8pt; co
 """
 html = f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>The KadalCast Book</title><style>{css}</style></head><body>{''.join(parts)}</body></html>"
 out_html = BOOK / "_book.html"
-out_html.write_text(html)
+out_html.write_text(html, encoding="utf-8")
 js = f"""
 const {{ chromium }} = require('playwright');
 (async () => {{
@@ -48,5 +48,5 @@ const {{ chromium }} = require('playwright');
 """
 subprocess.run(["node", "-e", js], check=True)
 out_html.unlink()
-words = sum(len(re.findall(r"\w+", c.read_text())) for c in chapters)
+words = sum(len(re.findall(r"\w+", c.read_text(encoding="utf-8"))) for c in chapters)
 print(f"{len(chapters)} chapters, ~{words} words -> docs/KadalCast_Book.pdf")

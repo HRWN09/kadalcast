@@ -33,7 +33,7 @@ def forecast_dir(tmp_path_factory):
 
 
 def test_forecast_outputs(forecast_dir):
-    meta = json.loads((forecast_dir / "latest.json").read_text())
+    meta = json.loads((forecast_dir / "latest.json").read_text(encoding="utf-8"))
     assert len(meta["target_dates"]) == 28 and set(meta["sites"]) == set(SITE_INFO)
     k = meta["regions"]["karnataka_coast"]
     assert all(0 <= p <= 1 for p in k["mean_prob_mhw"])
@@ -65,11 +65,11 @@ def test_static_site(forecast_dir, tmp_path):
 
     out = tmp_path / "site"
     p = build(forecast_dir, out)
-    lite = p.read_text()
+    lite = p.read_text(encoding="utf-8")
     assert "__PRERENDER__" not in lite and "Malpe" in lite and "<table class=\"pre\">" in lite  # works without JS
-    details = (out / "details.html").read_text()
+    details = (out / "details.html").read_text(encoding="utf-8")
     assert "__META__" not in details and "karnataka_coast" in details
-    data = json.loads((out / "data.json").read_text())
+    data = json.loads((out / "data.json").read_text(encoding="utf-8"))
     assert len(data["sites"]) == len(SITE_INFO) and len(data["sites"][0]["p"]) == 28
     # performance budget for 2G phones: first load (HTML + JS + data) under 60 KB before compression
     first_load = sum((out / f).stat().st_size for f in ("index.html", "app.js", "data.json"))

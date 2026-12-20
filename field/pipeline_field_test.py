@@ -110,13 +110,13 @@ def main() -> None:
         m = json.loads(p.stdout.strip().splitlines()[-1])
         res[name] = {"exit": m["exit"], "wall_s": m["wall_s"], "peak_rss_mb": m["peak_rss_mb"]}
         print(name, res[name], flush=True)
-    meta = json.loads((out / "latest.json").read_text())
+    meta = json.loads((out / "latest.json").read_text(encoding="utf-8"))
     res["forecast_offline_status"] = {"issued": meta["issued"], "status": meta["status"], "network_ok":
                                       meta["connectivity"]["network_ok"]}
     shutil.rmtree(cache, ignore_errors=True)
     shutil.rmtree(out, ignore_errors=True)
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(res, indent=1))
+    OUT.write_text(json.dumps(res, indent=1), encoding="utf-8")
     print(json.dumps(res, indent=1))
 
 

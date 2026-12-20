@@ -25,7 +25,7 @@ st.set_page_config(page_title="KadalCast: Arabian Sea marine-heatwave outlook", 
 
 @st.cache_data
 def load_json(p: str):
-    return json.loads(Path(p).read_text()) if Path(p).exists() else None
+    return json.loads(Path(p).read_text(encoding="utf-8")) if Path(p).exists() else None
 
 
 @st.cache_data
@@ -193,4 +193,4 @@ with tab_skill:
                 st.image(str(FIG / f), width="stretch")
 
 with tab_about:
-    st.markdown((ROOT / "docs" / "MODEL_CARD.md").read_text() if (ROOT / "docs" / "MODEL_CARD.md").exists() else "")
+    st.markdown((ROOT / "docs" / "MODEL_CARD.md").read_text(encoding="utf-8") if (ROOT / "docs" / "MODEL_CARD.md").exists() else "")

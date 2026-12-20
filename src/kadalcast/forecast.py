@@ -51,7 +51,7 @@ def fetch_window(keys: dict[str, str], workers: int = 16):
 
 
 def index_anoms(dates: pd.DatetimeIndex, raw_idx: dict[str, np.ndarray]) -> tuple[np.ndarray, np.ndarray]:
-    tab = json.loads(Path(INDEX_CLIM_PATH).read_text())["daily_climatology"]
+    tab = json.loads(Path(INDEX_CLIM_PATH).read_text(encoding="utf-8"))["daily_climatology"]
     d = doy366(dates) - 1
     a = {k: raw_idx[k] - np.asarray(tab[k])[d] for k in raw_idx}
     return a["nino34"].astype(np.float32), (a["iod_west"] - a["iod_east"]).astype(np.float32)
@@ -90,12 +90,12 @@ def _mark_stale(out_dir: Path, reason: str, report: dict | None) -> dict:
     prev = out_dir / "latest.json"
     if not prev.exists():
         raise daycache.InsufficientData(f"{reason}; and no previous forecast to fall back to")
-    meta = json.loads(prev.read_text())
+    meta = json.loads(prev.read_text(encoding="utf-8"))
     meta["status"] = {"state": "stale", "reason": reason,
                       "checked_utc": pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%d %H:%M")}
     meta["data_age_days"] = daycache.age_days(meta["issued"])
     meta["connectivity"] = report
-    prev.write_text(json.dumps(meta, indent=1, ensure_ascii=False))
+    prev.write_text(json.dumps(meta, indent=1, ensure_ascii=False), encoding="utf-8")
     return meta
 
 
@@ -233,11 +233,11 @@ def run(out_dir: Path = DEFAULT_OUT, sst_window=None, make_plots: bool = True, o
 
     meta["bulletins"] = all_bulletins(meta)
     meta["runtime_sec"] = round(time.time() - t0, 1)
-    (out_dir / "latest.json").write_text(json.dumps(meta, indent=1, ensure_ascii=False))
+    (out_dir / "latest.json").write_text(json.dumps(meta, indent=1, ensure_ascii=False), encoding="utf-8")
     arch = out_dir / "archive"
     arch.mkdir(exist_ok=True)
     (arch / f"{issue.date()}.json").write_text(
-        json.dumps({k: meta[k] for k in ("issued", "regions", "sites")}, ensure_ascii=False))
+        json.dumps({k: meta[k] for k in ("issued", "regions", "sites")}, ensure_ascii=False), encoding="utf-8")
     return meta
 
 

@@ -183,24 +183,28 @@ def run_workbox(out_dir: Path) -> str:
     import subprocess
 
     cfg = WEB_DIR / "workbox-config.cjs"
-    if shutil.which("npx") and (ROOT / "node_modules" / "workbox-cli").exists():
+    npx = shutil.which("npx")  # full path; on Windows this resolves to npx.cmd
+    if npx and (ROOT / "node_modules" / "workbox-cli").exists():
         env = {**os.environ, "KC_SITE_DIR": str(out_dir)}
-        r = subprocess.run(["npx", "--no-install", "workbox", "generateSW", str(cfg)], cwd=ROOT, env=env,
-                           capture_output=True, text=True)
-        if r.returncode == 0 and (out_dir / "sw.js").exists():
-            return "workbox"
+        try:
+            r = subprocess.run([npx, "--no-install", "workbox", "generateSW", str(cfg)], cwd=ROOT, env=env,
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if r.returncode == 0 and (out_dir / "sw.js").exists():
+                return "workbox"
+        except OSError:
+            pass  # fall back to the hand-written service worker below
     rev = hashlib.sha1(b"".join((out_dir / f).read_bytes() for f in ("index.html", "app.js"))).hexdigest()[:10]
-    (out_dir / "sw.js").write_text((WEB_DIR / "sw-fallback.js").read_text().replace("__REV__", rev))
+    (out_dir / "sw.js").write_text((WEB_DIR / "sw-fallback.js").read_text(encoding="utf-8").replace("__REV__", rev), encoding="utf-8")
     return "fallback"
 
 
 def build(forecast_dir: Path, out_dir: Path) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
-    meta = json.loads((forecast_dir / "latest.json").read_text())
+    meta = json.loads((forecast_dir / "latest.json").read_text(encoding="utf-8"))
     # 1) detailed analyst page
     html = TEMPLATE.replace("__META__", json.dumps({k: v for k, v in meta.items() if k != "bulletins"},
                                                     ensure_ascii=False))
-    (out_dir / "details.html").write_text(html)
+    (out_dir / "details.html").write_text(html, encoding="utf-8")
     for f in ("outlook.png", "now.png", "latest.json"):
         if (forecast_dir / f).exists():
             shutil.copy(forecast_dir / f, out_dir / f)
@@ -210,15 +214,15 @@ def build(forecast_dir: Path, out_dir: Path) -> Path:
     if (ARTIFACTS_DIR / "metrics.json").exists():
         shutil.copy(ARTIFACTS_DIR / "metrics.json", out_dir / "metrics.json")
     # 2) offline-first Lite app (the landing page)
-    (out_dir / "index.html").write_text((WEB_DIR / "index.html").read_text().replace("__PRERENDER__", prerender(meta)))
+    (out_dir / "index.html").write_text((WEB_DIR / "index.html").read_text(encoding="utf-8").replace("__PRERENDER__", prerender(meta)), encoding="utf-8")
     shutil.copy(WEB_DIR / "app.js", out_dir / "app.js")
     shutil.copy(WEB_DIR / "manifest.webmanifest", out_dir / "manifest.webmanifest")
     (out_dir / "icons").mkdir(exist_ok=True)
     for f in (WEB_DIR / "icons").glob("*.png"):
         shutil.copy(f, out_dir / "icons" / f.name)
-    (out_dir / "data.json").write_text(json.dumps(data_json(meta), ensure_ascii=False, separators=(",", ":")))
-    (out_dir / "bulletin.txt").write_text("\n\n".join(f"{v['en']}\n{v['kn']}" for v in meta.get("bulletins", {}).values()))
-    (out_dir / ".nojekyll").write_text("")
+    (out_dir / "data.json").write_text(json.dumps(data_json(meta), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    (out_dir / "bulletin.txt").write_text("\n\n".join(f"{v['en']}\n{v['kn']}" for v in meta.get("bulletins", {}).values()), encoding="utf-8")
+    (out_dir / ".nojekyll").write_text("", encoding="utf-8")
     kind = run_workbox(out_dir)
     print(f"service worker: {kind}")
     return out_dir / "index.html"

@@ -52,7 +52,7 @@ def _load_meta() -> dict:
     if not p.exists():
         raise HTTPException(503, "No forecast has been generated yet. POST /forecast/refresh or run "
                                  "`python -m kadalcast.forecast`.")
-    return json.loads(p.read_text())
+    return json.loads(p.read_text(encoding="utf-8"))
 
 
 @lru_cache(maxsize=4)
@@ -166,7 +166,7 @@ def model_metrics():
     p = ARTIFACTS_DIR / "metrics.json"
     if not p.exists():
         raise HTTPException(404, "metrics not computed")
-    return json.loads(p.read_text())
+    return json.loads(p.read_text(encoding="utf-8"))
 
 
 @app.post("/forecast/refresh")

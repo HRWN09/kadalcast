@@ -67,7 +67,7 @@ async def main():
            "throughput_rps": round(N / wall, 1), "p50_ms": round(lat[len(lat) // 2], 1),
            "p95_ms": round(lat[int(len(lat) * 0.95)], 1), "p99_ms": round(lat[int(len(lat) * 0.99)], 1)}
     (ROOT / "docs" / "field").mkdir(parents=True, exist_ok=True)
-    (ROOT / "docs" / "field" / "api_results.json").write_text(json.dumps(res, indent=1))
+    (ROOT / "docs" / "field" / "api_results.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
     print(json.dumps(res))
 
 

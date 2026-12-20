@@ -1,7 +1,8 @@
 """Static file server for field tests: gzip like GitHub Pages, plus a switch to simulate a 'lie-fi' link.
 
 GET /__delay?ms=N   -> every later data.json response is held for N ms (0 to disable)
-Usage: python field/serve.py <dir> <port>
+Usage: python field/serve.py <dir> <port> [host]
+       host defaults to 127.0.0.1; use 0.0.0.0 to open the app from a phone on the same Wi-Fi
 """
 import gzip
 import http.server
@@ -49,9 +50,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     directory, port = sys.argv[1], int(sys.argv[2])
+    host = sys.argv[3] if len(sys.argv) > 3 else "127.0.0.1"
     http.server.ThreadingHTTPServer.daemon_threads = True
-    srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, directory=directory))
+    srv = http.server.ThreadingHTTPServer((host, port), partial(Handler, directory=directory))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    print(f"serving {directory} on {port}", flush=True)
+    print(f"serving {directory} on http://{host}:{port}", flush=True)
     while True:
         time.sleep(3600)

@@ -99,7 +99,7 @@ def main() -> None:
         resid_sd = float(np.std(yva - reg.predict(Xva, num_threads=args.threads)))
         reg.save_model(out_dir / f"reg_lead{lead:02d}.txt")
         clf.save_model(out_dir / f"clf_lead{lead:02d}.txt")
-        (out_dir / f"reg_lead{lead:02d}_sigma.txt").write_text(str(resid_sd))
+        (out_dir / f"reg_lead{lead:02d}_sigma.txt").write_text(str(resid_sd), encoding="utf-8")
         print(f"  reg iters {reg.best_iteration}, clf iters {clf.best_iteration}, val resid sd {resid_sd:.3f}",
               flush=True)
     print(f"done in {(time.time()-t0)/60:.1f} min")
