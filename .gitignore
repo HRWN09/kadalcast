@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+data/
+site/
+.DS_Store
+.ipynb_checkpoints/
+*.tmp.*
+# regenerable from data/ (large)
+artifacts/baselines.npz
+artifacts/eval_maps.npz
+artifacts/*_history.json.bak
+artifacts/*_state.pt

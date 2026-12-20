@@ -1,0 +1,57 @@
+model,region,lead,rmse,acc,bss_clim,auc,crps
+Climatology,arabian_sea,1,0.90547,,0.0,0.54516,0.52132
+Climatology,arabian_sea,7,0.90671,,0.0,0.54549,0.52246
+Climatology,arabian_sea,14,0.90878,,0.0,0.54524,0.52426
+Climatology,arabian_sea,28,0.91211,,0.0,0.54354,0.52754
+Climatology,karnataka_coast,1,0.93087,,0.0,0.50733,0.56084
+Climatology,karnataka_coast,7,0.93214,,0.0,0.50686,0.56246
+Climatology,karnataka_coast,14,0.93423,,0.0,0.50684,0.56499
+Climatology,karnataka_coast,28,0.93656,,0.0,0.50769,0.56924
+Persistence,arabian_sea,1,0.16753,0.96529,0.76668,0.92521,
+Persistence,arabian_sea,7,0.49607,0.71637,0.29089,0.77164,
+Persistence,arabian_sea,14,0.62307,0.55608,0.10536,0.71019,
+Persistence,arabian_sea,28,0.72873,0.40078,-0.05222,0.65534,
+Persistence,karnataka_coast,1,0.15473,0.96259,0.81077,0.92795,
+Persistence,karnataka_coast,7,0.43943,0.69946,0.41813,0.77754,
+Persistence,karnataka_coast,14,0.54234,0.54183,0.24169,0.70858,
+Persistence,karnataka_coast,28,0.61902,0.4009,0.09155,0.6483,
+Damped persistence,arabian_sea,1,0.18549,0.96475,0.77298,0.98039,0.10861
+Damped persistence,arabian_sea,7,0.56886,0.70228,0.3505,0.85332,0.31398
+Damped persistence,arabian_sea,14,0.68335,0.52872,0.22807,0.77523,0.37957
+Damped persistence,arabian_sea,28,0.76434,0.36506,0.14482,0.70205,0.42846
+Damped persistence,karnataka_coast,1,0.17663,0.96211,0.80837,0.98009,0.10508
+Damped persistence,karnataka_coast,7,0.56454,0.69105,0.37456,0.85714,0.32118
+Damped persistence,karnataka_coast,14,0.70292,0.51045,0.21455,0.76705,0.406
+Damped persistence,karnataka_coast,28,0.76243,0.40075,0.1462,0.70306,0.44539
+KadalCast U-Net,arabian_sea,1,0.16835,0.96618,0.80988,0.98139,0.0941
+KadalCast U-Net,arabian_sea,7,0.459,0.7256,0.51551,0.86638,0.244
+KadalCast U-Net,arabian_sea,14,0.53467,0.6023,0.43708,0.81158,0.28429
+KadalCast U-Net,arabian_sea,28,0.59167,0.48998,0.3777,0.75908,0.31617
+KadalCast U-Net,karnataka_coast,1,0.16229,0.9633,0.83625,0.98082,0.09207
+KadalCast U-Net,karnataka_coast,7,0.42059,0.70962,0.55751,0.8629,0.23505
+KadalCast U-Net,karnataka_coast,14,0.47489,0.59976,0.48606,0.80543,0.26671
+KadalCast U-Net,karnataka_coast,28,0.51855,0.51549,0.42954,0.75878,0.29235
+U-Net (no shift-aug),arabian_sea,1,0.17625,0.96468,0.80021,0.98008,0.098
+U-Net (no shift-aug),arabian_sea,7,0.46371,0.72758,0.50631,0.86631,0.24726
+U-Net (no shift-aug),arabian_sea,14,0.53943,0.6046,0.42742,0.81183,0.28804
+U-Net (no shift-aug),arabian_sea,28,0.60114,0.49638,0.3575,0.76426,0.32338
+U-Net (no shift-aug),karnataka_coast,1,0.17046,0.96165,0.82677,0.97948,0.09631
+U-Net (no shift-aug),karnataka_coast,7,0.43054,0.71241,0.54254,0.86245,0.24114
+U-Net (no shift-aug),karnataka_coast,14,0.48689,0.60002,0.46723,0.80108,0.27418
+U-Net (no shift-aug),karnataka_coast,28,0.53922,0.5185,0.39665,0.75498,0.30534
+U-Net (shift-aug),arabian_sea,1,0.16706,0.9662,0.81314,0.98146,0.09283
+U-Net (shift-aug),arabian_sea,7,0.46414,0.71389,0.50976,0.86,0.2466
+U-Net (shift-aug),arabian_sea,14,0.54203,0.58663,0.42741,0.80262,0.28815
+U-Net (shift-aug),arabian_sea,28,0.60403,0.46702,0.36318,0.74506,0.32296
+U-Net (shift-aug),karnataka_coast,1,0.15849,0.96339,0.84193,0.981,0.08964
+U-Net (shift-aug),karnataka_coast,7,0.41724,0.69858,0.56501,0.85814,0.2328
+U-Net (shift-aug),karnataka_coast,14,0.47017,0.5899,0.49641,0.80274,0.26369
+U-Net (shift-aug),karnataka_coast,28,0.51075,0.50124,0.44745,0.75389,0.28768
+LightGBM,arabian_sea,1,0.17259,0.96667,0.82923,0.98259,0.09375
+LightGBM,arabian_sea,7,0.48705,0.71391,0.44213,0.85322,0.2662
+LightGBM,arabian_sea,14,0.58857,0.57033,0.30286,0.78368,0.32422
+LightGBM,arabian_sea,28,0.65105,0.44871,0.24429,0.73902,0.3599
+LightGBM,karnataka_coast,1,0.15507,0.96425,0.85838,0.98148,0.08805
+LightGBM,karnataka_coast,7,0.43872,0.70514,0.50809,0.85044,0.24812
+LightGBM,karnataka_coast,14,0.54701,0.57118,0.34517,0.7697,0.3105
+LightGBM,karnataka_coast,28,0.61036,0.48264,0.28057,0.7322,0.34791

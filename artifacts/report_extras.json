@@ -1,0 +1,16 @@
+{
+ "karnataka_timeseries_corr": {
+  "14": 0.607,
+  "28": 0.521
+ },
+ "case_study": {
+  "event_start": "2026-04-16",
+  "event_end": "2026-12-18",
+  "duration": 247,
+  "category": "Severe",
+  "issue_date": "2026-04-02",
+  "lead": 14,
+  "karnataka_mean_prob": 0.427,
+  "karnataka_observed_frac": 0.633
+ }
+}

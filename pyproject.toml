@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kadalcast"
+version = "1.0.0"
+description = "Marine heatwave early warning for the Arabian Sea and the Karnataka coast: 45 years of NOAA satellite SST, Hobday MHW detection, and probabilistic deep-learning forecasts up to 4 weeks ahead."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+  "numpy>=1.26",
+  "pandas>=2.1",
+  "scipy>=1.11",
+  "xarray>=2024.1",
+  "netCDF4>=1.6",
+  "requests>=2.31",
+  "matplotlib>=3.8",
+  "onnxruntime>=1.17",
+  "fastapi>=0.110",
+  "uvicorn>=0.27",
+  "pydantic>=2.5",
+]
+
+[project.optional-dependencies]
+train = ["torch>=2.2", "lightgbm>=4.3", "scikit-learn>=1.4", "onnx>=1.15", "tqdm>=4.66"]
+dashboard = ["streamlit>=1.32", "plotly>=5.20"]
+dev = ["pytest>=8.0", "httpx>=0.27", "ruff>=0.4"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501", "E731", "B905", "B023", "E741"]

@@ -1,0 +1,68 @@
+"""Offline end-to-end test: synthetic 90-day window -> ONNX model -> forecast files -> REST API -> static site."""
+import importlib
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from kadalcast.config import ARTIFACTS_DIR, INDEX_BOXES, SITES
+
+pytestmark = pytest.mark.skipif(not list(ARTIFACTS_DIR.glob("kadalcast_unet*.onnx")),
+                                reason="trained model artifact not present")
+
+
+@pytest.fixture(scope="module")
+def forecast_dir(tmp_path_factory):
+    from kadalcast.data.build import load_climatology
+    from kadalcast.forecast import run
+    from kadalcast.mhw.climatology import doy366
+
+    out = tmp_path_factory.mktemp("fc")
+    clim = load_climatology()
+    dates = pd.date_range("2026-08-01", periods=90, freq="D")
+    d = doy366(dates) - 1
+    rng = np.random.default_rng(0)
+    warm = np.linspace(0.2, 1.5, 90)[:, None, None]  # steadily warming anomaly -> heatwave building
+    sst = clim["clim"][d] + warm + rng.normal(0, 0.1, (90,) + clim["land"].shape)
+    sst[:, clim["land"]] = np.nan
+    raw_idx = {k: np.full(90, 28.0) for k in INDEX_BOXES}
+    meta = run(out, sst_window=(dates, sst.astype(np.float32), raw_idx), make_plots=True)
+    assert meta["issued"] == "2026-10-29"
+    return out
+
+
+def test_forecast_outputs(forecast_dir):
+    meta = json.loads((forecast_dir / "latest.json").read_text())
+    assert len(meta["target_dates"]) == 28 and set(meta["sites"]) == set(SITES)
+    k = meta["regions"]["karnataka_coast"]
+    assert all(0 <= p <= 1 for p in k["mean_prob_mhw"])
+    # a strong, building warm anomaly should translate into a high near-term MHW probability
+    assert k["mean_prob_mhw"][0] > 0.7
+    assert (forecast_dir / "outlook.png").exists() and (forecast_dir / "now.png").exists()
+
+
+def test_api_endpoints(forecast_dir, monkeypatch):
+    monkeypatch.setenv("KADALCAST_FORECAST_DIR", str(forecast_dir))
+    from fastapi.testclient import TestClient
+
+    import kadalcast.api.app as appmod
+
+    importlib.reload(appmod)
+    c = TestClient(appmod.app)
+    assert c.get("/health").json()["forecast_available"] is True
+    r = c.get("/forecast/point", params={"lat": 13.3, "lon": 74.6}).json()
+    assert len(r["prob_mhw"]) == 28 and 72 < r["grid_lon"] < 75
+    assert c.get("/forecast/region/karnataka_coast").status_code == 200
+    assert c.get("/forecast/region/atlantis").status_code == 404
+    g = c.get("/forecast/grid", params={"lead": 7, "stride": 4}).json()
+    assert len(g["values"]) == 28
+    assert c.get("/forecast/point", params={"lat": 40, "lon": 74}).status_code == 422
+
+
+def test_static_site(forecast_dir, tmp_path):
+    from kadalcast.site import build
+
+    p = build(forecast_dir, tmp_path / "site")
+    html = p.read_text()
+    assert "KadalCast" in html and "__META__" not in html and "karnataka_coast" in html
