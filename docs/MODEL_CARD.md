@@ -51,6 +51,14 @@ KadalCast forecasts **marine-heatwave (MHW) conditions** in the Arabian Sea (0�
 
 See `artifacts/metrics.json`, `artifacts/metrics_summary.csv` and the README for the numbers.
 
+## Post-processing and weakness audit
+* **Calibration:** isotonic recalibration of P(MHW conditions) per lead, fitted on the validation years
+  (`artifacts/calibration.json`). On test, Brier −0.6% (Arabian Sea) and −3.0% (Karnataka shelf), so it is deployed.
+  Alert and Warning probabilities are capped so P(Warning) ≤ P(Alert) ≤ P(MHW).
+* **Known weaknesses** (`python -m kadalcast.diagnostics`): lowest skill in the May–August monsoon months, and onsets
+  are harder than ongoing events (onset discrimination AUC 0.71 at 7 days; 59% of onsets caught at a 30% bar).
+  For early warning, read ~30% as "watch".
+
 ## Limitations and responsible use
 * **Satellite SST only.** There is no subsurface ocean information (mixed-layer depth, heat content) and no atmospheric
   forecast. Skill comes from persistence, propagation and large-scale climate modes. Beyond ~4 weeks, dynamical models

@@ -68,6 +68,11 @@ is an open, reproducible, end-to-end system that does this.
 <p align="center"><img src="docs/figures/karnataka_mhw_calendar.png" width="80%" alt="Every marine-heatwave day on the Karnataka shelf since 1982 by Hobday category"></p>
 
 
+## Screenshots
+| Phone app (English, 2G-friendly) | Phone app (Kannada) | Dashboard: live outlook | Dashboard: model skill & audit |
+|---|---|---|---|
+| <img src="docs/screenshots/phone_en.png" width="200"> | <img src="docs/screenshots/phone_kn.png" width="200"> | <img src="docs/screenshots/dashboard_live_outlook.png" width="260"> | <img src="docs/screenshots/dashboard_model_skill.png" width="260"> |
+
 ## Results on the held-out test period
 Test period: **1 Mar 2019 → 20 Nov 2026, 2,822 daily forecasts × 28 leads × 9,145 cells**. No test data was used
 for training, early stopping or model selection. During this period the cells were in MHW conditions 36% of the time
@@ -102,6 +107,19 @@ marginally better on Brier skill (0.829 vs 0.810); from day 3 onward the U-Net l
 <p align="center"><img src="docs/figures/reliability.png" width="90%" alt="Reliability diagrams at day 7, 14 and 28"></p>
 <p align="center"><img src="docs/figures/karnataka_test_forecasts.png" width="90%" alt="Karnataka shelf: forecast probability issued 14 and 28 days earlier versus observed share of the shelf in MHW conditions"></p>
 <p align="center"><img src="docs/figures/case_study.png" width="95%" alt="Case study: forecast issued 14 days before onset of the April 2026 Karnataka-shelf marine heatwave"></p>
+
+#### Weakness audit (`python -m kadalcast.diagnostics`)
+| Check | Finding |
+|---|---|
+| Recalibration (isotonic, fitted on 2015–18, scored on 2019–26) | Brier −0.6% (Arabian Sea), −3.0% (Karnataka shelf), AUC unchanged → **deployed** |
+| Skill by year | Day-14 Brier skill positive in **every** test year (0.17–0.59), always above damped persistence; persistence negative in 5 of 8 years |
+| Skill by season | Hardest in **May–Aug (monsoon)**: 0.31–0.42; best Nov–Jan: 0.45–0.62 |
+| Heatwave **onsets** (39 on the Karnataka shelf) | The clearest weakness: onset-vs-quiet AUC 0.71 at 7 days (persistence 0.63). At a 30% warning bar it catches 59% of onsets 7 days ahead (false-alarm ratio 0.28); at 50% only 13%. |
+| Where | Day-14 skill positive in **100% of ocean cells** (worst 10% > 0.32) |
+| What it relies on | SST-anomaly history dominates; ENSO/IOD importance grows with lead (1.4% → 4.6%) |
+
+<p align="center"><img src="docs/figures/diag_onsets.png" width="90%" alt="Onset detection on the Karnataka shelf"></p>
+<p align="center"><img src="docs/figures/diag_skill_by_month.png" width="70%" alt="Skill by month"></p>
 
 #### Ablation: the ensemble (test period, Arabian Sea, averaged over leads 1–28)
 | Variant | Mean RMSE | Mean Brier skill | Mean CRPS | Mean AUC |
@@ -158,7 +176,7 @@ python -m kadalcast.site                # build the phone app + detailed page in
 python field/serve.py site 8080         # open http://127.0.0.1:8080 (try it, then switch your network off)
 streamlit run dashboard/app.py          # dashboard  -> http://localhost:8501
 uvicorn kadalcast.api.app:app --reload  # REST API   -> http://127.0.0.1:8000/docs
-pytest -q                               # 21 tests, run offline
+pytest -q                               # 22 tests, run offline
 ```
 
 The trained model, climatology, LightGBM models, event catalogues, metrics and a forecast are committed, so the
@@ -224,6 +242,7 @@ More in [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md).
   [AWS Open Data registry](https://registry.opendata.aws/noaa-cdr-oceanic/).
 * Hobday et al. (2016) *Prog. Oceanogr.* 141, 227–238; Hobday et al. (2018) *Oceanography* 31(2).
 * Koul et al. (2023) *GRL*, Arabian Sea MHW predictability; Howard et al. (2026) *Environmental Data Science*, U-Net MHW forecasts for the Indian Ocean.
+* **The KadalCast Book** (learn how every part works): [`docs/book/`](docs/book/00_contents.md) · PDF: [`docs/KadalCast_Book.pdf`](docs/KadalCast_Book.pdf)
 * Project selection notes and uniqueness check: [`docs/PROJECT_RESEARCH.md`](docs/PROJECT_RESEARCH.md).
 * Field-readiness measurements: [`docs/FIELD_READINESS.md`](docs/FIELD_READINESS.md).
 * INCOIS [marine heatwave bulletins](https://incois.gov.in/site/mhw_bulletin.jsp) (official monitoring; follow these for advisories).

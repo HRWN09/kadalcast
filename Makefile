@@ -1,5 +1,5 @@
 PY ?= python
-.PHONY: setup setup-train data cube analysis train gbm export evaluate figures forecast site api dashboard test all
+.PHONY: setup setup-train data cube analysis train gbm export evaluate figures diagnostics forecast site field book api dashboard test all
 
 setup:            ## runtime only: forecast, API, dashboard (no PyTorch)
 	$(PY) -m pip install -e ".[dashboard,dev]"
@@ -23,10 +23,18 @@ evaluate:         ## test-period verification of all models
 	$(PY) -m kadalcast.evaluate
 figures:          ## skill figures from metrics
 	$(PY) -m kadalcast.report
+diagnostics:      ## weakness audit + isotonic recalibration (fit on validation, scored on test)
+	$(PY) -m kadalcast.diagnostics
 forecast:         ## live 4-week outlook from the newest satellite data
 	$(PY) -m kadalcast.forecast
 site: forecast
 	$(PY) -m kadalcast.site
+field:            ## field tests: emulated budget phone on 2G/3G/offline, flaky links, API load
+	node field/field_test.cjs site docs/field/web_results.json docs/field
+	$(PY) field/pipeline_field_test.py
+	$(PY) field/api_load_test.py 4000 64
+book:             ## render docs/book/*.md to docs/KadalCast_Book.pdf
+	$(PY) field/build_book.py
 api:
 	uvicorn kadalcast.api.app:app --reload
 dashboard:
@@ -34,4 +42,4 @@ dashboard:
 test:
 	pytest -q
 
-all: data cube analysis train gbm export evaluate figures forecast site
+all: data cube analysis train gbm export evaluate figures diagnostics forecast site

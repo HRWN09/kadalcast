@@ -91,11 +91,11 @@ with tab_live:
         fig.update_layout(hovermode="closest")
         fig.update_yaxes(scaleanchor="x", title="Latitude")
         fig.update_xaxes(title="Longitude")
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
         rows = [{"Site": s["name"], "State": s["state"], "Now": s["now_category"], "SST now (°C)": s["now_sst"],
                  **{f"P(MHW) d{L}": f"{s['prob_mhw'][L-1]:.0%}" for L in (7, 14, 21, 28)}}
                 for s in meta["sites"].values()]
-        st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
         st.caption(f"Niño-3.4 anomaly (vs fixed 1983–2012 baseline) {meta['climate_indices_now']['nino34_anom']:+.2f} °C · "
                    f"IOD (DMI) {meta['climate_indices_now']['dmi']:+.2f} °C · data window "
                    f"{meta['data_window'][0]} → {meta['data_window'][1]}")
@@ -118,7 +118,7 @@ with tab_site:
                                  line=dict(color=ORANGE, width=2, dash="dash")))
         fig.add_trace(go.Scatter(x=dates, y=s["climatology_sst"], name="Climatology", line=dict(color=NEUTRAL, width=2)))
         layout(fig, title=f"{name}: 28-day SST outlook (°C)", legend=dict(orientation="h", y=-0.15))
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
         fig2 = go.Figure(go.Bar(x=dates, y=s["prob_mhw"], marker_color="#ec6f6b", name="P(MHW)",
                                 hovertemplate="%{x|%d %b}: %{y:.0%}<extra></extra>"))
         fig2.add_trace(go.Bar(x=dates, y=s["prob_strong"], marker_color="#7a1414", name="P(Strong+)",
@@ -126,7 +126,7 @@ with tab_site:
         layout(fig2, h=300, title="Probability of marine-heatwave conditions", barmode="overlay",
                legend=dict(orientation="h", y=-0.2))
         fig2.update_yaxes(range=[0, 1], tickformat=".0%")
-        st.plotly_chart(fig2, use_container_width=True)
+        st.plotly_chart(fig2, width="stretch")
         st.write(f"Nearest ocean cell {s['lat']:.2f}°N {s['lon']:.2f}°E · today {s['now_sst']} °C "
                  f"(threshold {s['now_threshold_sst']} °C) · status **{s['now_category']}**")
 
@@ -143,16 +143,16 @@ with tab_hist:
             d = summ["annual_mhw_days"][rn]
             fig.add_trace(go.Scatter(x=list(map(int, d)), y=list(d.values()), name=label, line=dict(color=col, width=2)))
         layout(fig, title="Marine-heatwave days per year", legend=dict(orientation="h", y=-0.15))
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
     region = st.selectbox("Event catalogue", ["karnataka_coast", "kerala_coast", "lakshadweep", "north_arabian_sea",
                                               "arabian_sea"])
     p = ART / "events" / f"{region}_events.csv"
     if p.exists():
         ev = pd.read_csv(p).sort_values("cumulative_intensity_cdays", ascending=False)
-        st.dataframe(ev, hide_index=True, use_container_width=True, height=320)
+        st.dataframe(ev, hide_index=True, width="stretch", height=320)
     for f in ("karnataka_mhw_calendar.png", "mhw_trend_maps.png"):
         if (FIG / f).exists():
-            st.image(str(FIG / f), use_container_width=True)
+            st.image(str(FIG / f), width="stretch")
 
 # ---------------------------------------------------------------- skill
 with tab_skill:
@@ -167,6 +167,8 @@ with tab_skill:
                                    (cols[1], "bss_vs_climatology", "Brier skill score vs climatology, higher is better")]:
             fig = go.Figure()
             for mk, regs in m["models"].items():
+                if mk not in MODEL_NAMES:  # ablation variants are in metrics.json but not plotted here
+                    continue
                 vals = regs[region].get(metric)
                 if vals is None or (metric.startswith("bss") and mk == "climatology"):
                     continue
@@ -175,10 +177,20 @@ with tab_skill:
                                          line=dict(color=MODEL_COLORS[mk], width=2)))
             layout(fig, h=360, title=title, legend=dict(orientation="h", y=-0.2))
             fig.update_xaxes(title="Lead (days)")
-            col.plotly_chart(fig, use_container_width=True)
-        for f in ("skill_vs_lead.png", "reliability.png", "karnataka_test_forecasts.png", "case_study.png"):
+            col.plotly_chart(fig, width="stretch")
+        st.subheader("Weakness audit")
+        diag = load_json(str(ART / "diagnostics.json"))
+        if diag:
+            o = diag["onsets_karnataka"]["unet_cal_L7"]
+            c1, c2, c3 = st.columns(3)
+            c1.metric("Recalibration (Karnataka Brier)", f"{diag['calibration']['karnataka_coast']['mean_brier_change_pct']:+.1f}%")
+            c2.metric("Onsets caught 7 days ahead (P ≥ 0.3)", f"{o['p30']['onset_hit_rate']:.0%}")
+            c3.metric("Ocean cells with positive day-14 skill", f"{diag['bss_map_lead14_summary']['share_ocean_cells_positive']:.0%}")
+        for f in ("skill_vs_lead.png", "reliability.png", "diag_skill_by_year.png", "diag_skill_by_month.png",
+                  "diag_onsets.png", "diag_bss_map.png", "diag_importance.png", "karnataka_test_forecasts.png",
+                  "case_study.png"):
             if (FIG / f).exists():
-                st.image(str(FIG / f), use_container_width=True)
+                st.image(str(FIG / f), width="stretch")
 
 with tab_about:
     st.markdown((ROOT / "docs" / "MODEL_CARD.md").read_text() if (ROOT / "docs" / "MODEL_CARD.md").exists() else "")

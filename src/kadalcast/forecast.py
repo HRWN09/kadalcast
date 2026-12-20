@@ -143,6 +143,18 @@ def run(out_dir: Path = DEFAULT_OUT, sst_window=None, make_plots: bool = True, o
     p_strong = Forecaster.mixture_exceed(mus, sgs, 2 * thr_anom)  # P(Strong or worse, Hobday 2018)
     # INCOIS-style levels: Watch = above threshold, Alert = +0.5 degC above it, Warning = +1 degC above it.
     p_level = {name: Forecaster.mixture_exceed(mus, sgs, thr_anom + off) for name, off in LEVELS.items()}
+    # Isotonic recalibration of P(heatwave), fitted on 2015-2018 validation years (kadalcast.diagnostics);
+    # applied only if it improved Brier scores on the untouched test years. Higher levels are kept consistent:
+    # P(Warning) <= P(Alert) <= P(heatwave).
+    from kadalcast.diagnostics import apply_calibration, load_calibration
+
+    cal = load_calibration()
+    if cal is not None:
+        p_mhw = apply_calibration(p_mhw, cal).astype(np.float32)
+    p_level["watch"] = p_mhw
+    p_level["alert"] = np.minimum(p_level["alert"], p_mhw)
+    p_level["warning"] = np.minimum(p_level["warning"], p_level["alert"])
+    p_strong = np.minimum(p_strong, p_mhw)
     for a in (mu, sigma, p_mhw, p_strong, *p_level.values()):
         a[:, land] = np.nan
 
@@ -202,6 +214,7 @@ def run(out_dir: Path = DEFAULT_OUT, sst_window=None, make_plots: bool = True, o
         "data_age_days": daycache.age_days(str(issue.date())),
         "connectivity": report,
         "levels_degc_above_threshold": LEVELS,
+        "calibrated": cal is not None,
         "leads": list(LEADS),
         "target_dates": [str(t.date()) for t in tgt_dates],
         "model": f"KadalCast probabilistic U-Net ensemble ({len(fc.paths)} members, ONNX)",
