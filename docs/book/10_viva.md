@@ -55,7 +55,7 @@ Short model answers. Say them in your own words, and point to the code or figure
     interpolated), and otherwise the last forecast is served and marked stale.
 27. **How does it scale?** Static files on a CDN for readers, a stateless API (468 req/s on 2 workers), and ~3 s of CPU
     per forecast.
-28. **Tests?** 23 pytest tests (algorithm, metrics, alignment, end-to-end API/site, dashboard, resilience) plus field tests in CI.
+28. **Tests?** 25 pytest tests (algorithm, metrics, alignment, end-to-end API/site, dashboard, resilience) plus field tests in CI.
 
 ## Offline-first
 29. **How does the app work offline?** A Workbox service worker precaches the shell; data is network-first with a 4 s

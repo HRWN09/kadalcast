@@ -1,16 +1,12 @@
 name: Daily forecast
 
-# Fetches the newest NOAA OISST days, runs the ONNX model, publishes the outlook to GitHub Pages
-# and appends the forecast to forecast_out/archive (a public, verifiable track record).
+# Fetches the newest NOAA OISST days, runs the ONNX ensemble, archives the forecast in the repo (a public,
+# verifiable track record) and publishes the offline-first site to GitHub Pages.
+# The deploy is a separate job: if Pages is not enabled yet, the forecast and archive still succeed.
 on:
   schedule:
     - cron: "47 4 * * *"   # 04:47 UTC = 10:17 IST, after NOAA's daily preliminary update
   workflow_dispatch:
-
-permissions:
-  contents: write
-  pages: write
-  id-token: write
 
 concurrency:
   group: forecast
@@ -19,9 +15,8 @@ concurrency:
 jobs:
   forecast:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -32,11 +27,11 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-      - name: Install runtime (no PyTorch needed: inference runs on ONNX Runtime) + Workbox
+      - name: "Install runtime (no PyTorch: inference runs on ONNX Runtime) and Workbox"
         run: |
           pip install -e .
           npm ci --no-audit --no-fund
-      # Rolling cache of daily satellite cut-outs: after the first run only ~1.5 MB/day is downloaded.
+      # Rolling cache of daily satellite cut-outs: after the first run only ~1.6 MB/day is downloaded.
       - uses: actions/cache@v4
         with:
           path: data/daycache
@@ -53,9 +48,19 @@ jobs:
           git add forecast_out
           git diff --cached --quiet || git commit -m "Forecast $(jq -r .issued forecast_out/latest.json) [skip ci]"
           git push || echo "push skipped"
-      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+
+  deploy:
+    needs: forecast
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4

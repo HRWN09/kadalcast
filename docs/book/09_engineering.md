@@ -22,13 +22,13 @@ src/kadalcast/
   api/app.py         FastAPI
 dashboard/app.py     Streamlit
 field/               field tests (phone emulation, pipeline under bad networks, API load)
-tests/               23 pytest tests
+tests/               25 pytest tests
 artifacts/           models (PyTorch + ONNX), climatology, metrics, events, calibration
 forecast_out/        latest forecast + daily archive
 docs/                figures, this book, model card, field readiness, research notes, resume material
 ```
 
-## 9.2 Tests (`tests/`, 23 tests, all offline)
+## 9.2 Tests (`tests/`, 25 tests, all offline)
 | File | What it proves |
 |---|---|
 | `test_mhw.py` | 366-day calendar, event rules (min duration, gap merge order), categories, a synthetic series with an injected heatwave is detected |
@@ -37,6 +37,7 @@ docs/                figures, this book, model card, field readiness, research n
 | `test_forecast_api.py` | end to end: synthetic warming window → ONNX ensemble → forecast files → every API endpoint → static site (with a 60 KB first-load budget) |
 | `test_dashboard.py` | the whole Streamlit dashboard runs headless with no exceptions (it caught a real crash in the Model-skill tab) |
 | `test_portability.py` | every text read/write names UTF-8, so Kannada works on Windows (CI also runs the suite on Windows) |
+| `test_workflows.py` | the GitHub Actions files parse and have the expected structure (a YAML error once stopped CI from running at all) |
 | `test_resilience.py` | incremental sync downloads only new days, 30% dropped connections, 3-day gap interpolated and 4-day gap refused, no network at all, offline forecast plus stale fallback, SMS limits |
 
 ## 9.3 Continuous integration

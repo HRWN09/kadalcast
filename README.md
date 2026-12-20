@@ -179,7 +179,7 @@ python -m kadalcast.site                # build the phone app + detailed page in
 python field/serve.py site 8080         # open http://127.0.0.1:8080 (try it, then switch your network off)
 streamlit run dashboard/app.py          # dashboard  -> http://localhost:8501
 uvicorn kadalcast.api.app:app --reload  # REST API   -> http://127.0.0.1:8000/docs
-pytest -q                               # 23 tests, run offline
+pytest -q                               # 25 tests, run offline
 ```
 
 The trained model, climatology, LightGBM models, event catalogues, metrics and a forecast are committed, so the

@@ -18,7 +18,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1          # if blocked: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 pip install -e ".[dashboard,dev]"
 npm ci                                # optional: Workbox for the offline web app
-pytest -q                             # 23 tests, offline, ~2 min
+pytest -q                             # 25 tests, offline, ~2 min
 ```
 
 ### macOS / Linux
