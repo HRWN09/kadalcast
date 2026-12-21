@@ -2,7 +2,8 @@ name: Daily forecast
 
 # Fetches the newest NOAA OISST days, runs the ONNX ensemble, archives the forecast in the repo (a public,
 # verifiable track record) and publishes the offline-first site to GitHub Pages.
-# The deploy is a separate job: if Pages is not enabled yet, the forecast and archive still succeed.
+# The deploy is a separate job that runs only once Pages is switched on (Settings > Pages > Source: GitHub Actions),
+# so until then the daily run still succeeds and leaves a notice instead of failing.
 on:
   schedule:
     - cron: "47 4 * * *"   # 04:47 UTC = 10:17 IST, after NOAA's daily preliminary update
@@ -17,6 +18,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pages: read
+    outputs:
+      pages: ${{ steps.pages.outputs.enabled }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -52,12 +56,27 @@ jobs:
           git add forecast_out
           git diff --cached --quiet || git commit -m "Forecast $(jq -r .issued forecast_out/latest.json) [skip ci]"
           git push || echo "push skipped"
-      - uses: actions/upload-pages-artifact@v3
+      - name: Is GitHub Pages switched on?
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/${{ github.repository }}/pages")
+          if [ "$code" = "404" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::GitHub Pages is not switched on, so the site was built but not published. Settings > Pages > Source: GitHub Actions."
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.pages.outputs.enabled == 'true'
+        uses: actions/upload-pages-artifact@v3
         with:
           path: site
 
   deploy:
     needs: forecast
+    if: needs.forecast.outputs.pages == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write
