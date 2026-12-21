@@ -41,6 +41,23 @@ Network shaping via the Chrome DevTools Protocol. The server gzips responses lik
 | **JavaScript disabled** | ✅ Pre-rendered table with all 7 Karnataka harbours and weekly chances |
 | JS heap after load | ~10 MB |
 
+### The 3D website never reaches a phone that cannot carry it
+The site's front page is a React + three.js app (about 1 MB). A 1 KB inline script runs before any of it and sends the
+visitor to the Lite app at `/lite/` instead. Each case below is a separate browser run in the field test; "heavy
+bundles" counts requests for the 3D site's JavaScript.
+
+| Visitor | Lands on | Time | Heavy bundles downloaded |
+|---|---|---|---|
+| Phone reporting 2 GB of memory | `/lite/` | 85 ms | 0 |
+| Data-saver mode on | `/lite/` | 91 ms | 0 |
+| Slow 3G connection | `/lite/` | 82 ms | 0 |
+| JavaScript disabled | `/lite/` (through `<noscript>`) | – | 0 |
+| No WebGL, old browser, or offline | `/lite/` (same script; not run as separate cases) | – | 0 |
+| Desktop on 4G | 3D site: text in 0.59 s, 0.97 MB in 16 requests, 0 page errors | | |
+
+The Lite app links to the 3D site ("3D site (large download)"), and the 3D site's header has a "Low-data version"
+button; either choice is remembered on the phone.
+
 <p align="center"><img src="field/lite_screens.png" width="100%" alt="KadalCast Lite on an emulated 360px phone: English on 2G, Kannada offline, offline banner, JavaScript disabled"></p>
 
 ## Results: forecast pipeline (real NOAA data on AWS)

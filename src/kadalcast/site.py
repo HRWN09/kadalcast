@@ -47,7 +47,7 @@ footer{color:var(--text-secondary);font-size:13px;margin-top:40px}a{color:var(--
 </head>
 <body class="viz-root">
 <main>
-<p style="margin:0 0 8px"><a href="index.html">← Simple view for phones (works offline)</a></p>
+<p style="margin:0 0 8px"><a href="./">← Main site</a> · <a href="lite/">Low-data phone version (works offline)</a></p>
 <h1>🌊 KadalCast</h1>
 <p class="sub">Marine-heatwave early warning for the Arabian Sea and the Karnataka coast. Forecast issued <b id="issued"></b>
 from NOAA OISST v2.1 satellite sea-surface temperature; updated automatically every day.</p>
@@ -193,15 +193,46 @@ def run_workbox(out_dir: Path) -> str:
                 return "workbox"
         except OSError:
             pass  # fall back to the hand-written service worker below
-    rev = hashlib.sha1(b"".join((out_dir / f).read_bytes() for f in ("index.html", "app.js"))).hexdigest()[:10]
+    rev = hashlib.sha1(b"".join((out_dir / f).read_bytes() for f in ("index.html", "lite/index.html", "lite/app.js"))).hexdigest()[:10]
     (out_dir / "sw.js").write_text((WEB_DIR / "sw-fallback.js").read_text(encoding="utf-8").replace("__REV__", rev), encoding="utf-8")
     return "fallback"
 
 
+SHOWCASE_DIST = ROOT / "showcase" / "dist"
+
+FALLBACK_INDEX = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>KadalCast heatwave forecast</title>
+<meta http-equiv="refresh" content="0; url=lite/"></head>
+<body style="background:#05262b;color:#e9f4f1;font:16px system-ui,sans-serif;padding:24px">
+<p><a style="color:#ff9a80" href="lite/">Open the KadalCast forecast</a></p></body></html>
+"""
+
+
+def _phone_shot(out_dir: Path) -> None:
+    src = ROOT / "docs" / "screenshots" / "phone_en.png"
+    if not src.exists():
+        return
+    from PIL import Image
+
+    im = Image.open(src).convert("RGB")
+    im = im.resize((480, int(im.height * 480 / im.width)))
+    im.crop((0, 0, 480, min(im.height, 1014))).save(out_dir / "data" / "phone.webp", "WEBP", quality=78, method=6)
+
+
 def build(forecast_dir: Path, out_dir: Path) -> Path:
+    """Write the whole static site.
+
+    /             WebGL showcase (React + Vite build), which routes low-end devices to /lite/ before loading
+    /lite/        offline-first 10 KB phone app (Kannada/English), pre-rendered so it works without JavaScript
+    /details.html classic analyst page
+    /data/        showcase data (JSON + PNG texture atlases)
+    /sw.js        one service worker for the whole site (precaches only the Lite shell)
+    """
+    from kadalcast.showcase_data import export
+
     out_dir.mkdir(parents=True, exist_ok=True)
     meta = json.loads((forecast_dir / "latest.json").read_text(encoding="utf-8"))
-    # 1) detailed analyst page
+    # 1) classic analyst page + its images
     html = TEMPLATE.replace("__META__", json.dumps({k: v for k, v in meta.items() if k != "bulletins"},
                                                     ensure_ascii=False))
     (out_dir / "details.html").write_text(html, encoding="utf-8")
@@ -213,15 +244,31 @@ def build(forecast_dir: Path, out_dir: Path) -> Path:
             shutil.copy(FIGURES_DIR / f, out_dir / f)
     if (ARTIFACTS_DIR / "metrics.json").exists():
         shutil.copy(ARTIFACTS_DIR / "metrics.json", out_dir / "metrics.json")
-    # 2) offline-first Lite app (the landing page)
-    (out_dir / "index.html").write_text((WEB_DIR / "index.html").read_text(encoding="utf-8").replace("__PRERENDER__", prerender(meta)), encoding="utf-8")
-    shutil.copy(WEB_DIR / "app.js", out_dir / "app.js")
-    shutil.copy(WEB_DIR / "manifest.webmanifest", out_dir / "manifest.webmanifest")
-    (out_dir / "icons").mkdir(exist_ok=True)
+    # 2) offline-first Lite app
+    lite = out_dir / "lite"
+    lite.mkdir(exist_ok=True)
+    (lite / "index.html").write_text((WEB_DIR / "index.html").read_text(encoding="utf-8").replace("__PRERENDER__", prerender(meta)), encoding="utf-8")
+    shutil.copy(WEB_DIR / "app.js", lite / "app.js")
+    shutil.copy(WEB_DIR / "manifest.webmanifest", lite / "manifest.webmanifest")
+    (lite / "icons").mkdir(exist_ok=True)
     for f in (WEB_DIR / "icons").glob("*.png"):
-        shutil.copy(f, out_dir / "icons" / f.name)
-    (out_dir / "data.json").write_text(json.dumps(data_json(meta), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    (out_dir / "bulletin.txt").write_text("\n\n".join(f"{v['en']}\n{v['kn']}" for v in meta.get("bulletins", {}).values()), encoding="utf-8")
+        shutil.copy(f, lite / "icons" / f.name)
+    (lite / "data.json").write_text(json.dumps(data_json(meta), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    (lite / "bulletin.txt").write_text("\n\n".join(f"{v['en']}\n{v['kn']}" for v in meta.get("bulletins", {}).values()), encoding="utf-8")
+    # 3) showcase data + build
+    export(forecast_dir, out_dir)
+    _phone_shot(out_dir)
+    if (SHOWCASE_DIST / "index.html").exists():
+        for item in SHOWCASE_DIST.iterdir():
+            dest = out_dir / item.name
+            if item.is_dir():
+                shutil.copytree(item, dest, dirs_exist_ok=True)
+            else:
+                shutil.copy(item, dest)
+        print("showcase: copied from showcase/dist")
+    else:
+        (out_dir / "index.html").write_text(FALLBACK_INDEX, encoding="utf-8")
+        print("showcase: not built (run `npm ci && npm run build` in showcase/); root redirects to lite/")
     (out_dir / ".nojekyll").write_text("", encoding="utf-8")
     kind = run_workbox(out_dir)
     print(f"service worker: {kind}")

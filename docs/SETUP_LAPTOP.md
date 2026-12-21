@@ -18,7 +18,8 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1          # if blocked: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 pip install -e ".[dashboard,dev]"
 npm ci                                # optional: Workbox for the offline web app
-pytest -q                             # 25 tests, offline, ~2 min
+cd showcase; npm ci; npm run build; cd ..   # optional: the 3D website (without it, / opens the Lite app)
+pytest -q                             # 26 tests, offline, ~2 min
 ```
 
 ### macOS / Linux
@@ -26,6 +27,7 @@ pytest -q                             # 25 tests, offline, ~2 min
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dashboard,dev]"
 npm ci          # optional
+(cd showcase && npm ci && npm run build)   # optional: the 3D website
 pytest -q
 ```
 
@@ -34,8 +36,9 @@ pytest -q
 |---|---|---|
 | Fresh 4-week forecast from the newest NOAA data | `python -m kadalcast.forecast` | first run downloads ~137 MB once; later runs ~1.6 MB/day |
 | Forecast with no internet | `python -m kadalcast.forecast --offline` | uses the local day cache |
-| Build the phone app + detailed page | `python -m kadalcast.site` | writes `site/` |
-| Open the phone app | `python field/serve.py site 8080` | browse to http://127.0.0.1:8080 |
+| Build the website, phone app + detailed page | `python -m kadalcast.site` | writes `site/` (run the showcase build first for the 3D site) |
+| Open the website | `python field/serve.py site 8080` | http://127.0.0.1:8080 (3D site); http://127.0.0.1:8080/lite/ (phone app) |
+| Work on the 3D website with live reload | `cd showcase` then `npm run dev` | http://localhost:5173 (keep `serve.py` on 8080 running for its data) |
 | Try it on your phone (same Wi-Fi) | `python field/serve.py site 8080 0.0.0.0` | on the phone open `http://<laptop-IP>:8080` (find the IP with `ipconfig`) |
 | Dashboard | `streamlit run dashboard/app.py` | http://localhost:8501 |
 | REST API | `uvicorn kadalcast.api.app:app --reload` | http://127.0.0.1:8000/docs |

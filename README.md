@@ -11,6 +11,14 @@ standard Hobday et al. definition, and a **probabilistic U-Net** forecasts the c
 conditions for every 25 km cell of the Arabian Sea **1–28 days ahead**. It runs itself every day in GitHub
 Actions and publishes a live outlook.
 
+<p align="center"><img src="docs/screenshots/showcase_hero.webp" width="96%" alt="KadalCast website: the 28-day heatwave forecast for the Arabian Sea as an interactive 3D sea surface, with Malpe pinned"></p>
+
+**The website** is a React + three.js app. The live forecast is a 3D sea you can turn, zoom and scrub through 28 days:
+height is the temperature anomaly, colour is the chance of heatwave conditions, and every cell answers on hover.
+Below it are the 20 harbours with SMS bulletins, 45 years of heatwave history, and the model's test scores, all drawn
+from the day's real forecast files. Budget phones, slow networks, data-saver mode and offline visits never download
+the 3D part: a 1 KB check sends them to the 10.6 KB **KadalCast Lite** app instead ([details](#the-website-and-how-it-stays-light)).
+
 <p align="center"><img src="docs/figures/mhw_days_per_year.png" width="88%" alt="Marine-heatwave days per year in the Arabian Sea and on the Karnataka shelf, 1982 to 2026"></p>
 
 ## In plain terms
@@ -39,6 +47,7 @@ Actions and publishes a live outlook.
 | Fully offline (server down, device offline) | ✅ opens in 0.24 s, all 20 harbours, offline banner |
 | "Lie-fi" (forecast request hangs 60 s) | ✅ usable in 0.33 s from the saved copy |
 | JavaScript disabled | ✅ pre-rendered harbour table |
+| 3D site opened on a 2 GB phone, in data-saver mode or on slow 3G | ✅ sent to Lite in < 0.1 s, 3D bundle never downloaded |
 | Daily pipeline update / on 2G / with 25% dropped connections | 1.6 MB / 52 s / 90 of 90 days fetched |
 | Forecast on 1 CPU core, 1 thread | 2.6 s, 375 MB RAM |
 | REST API, 64 concurrent clients | 468 req/s, 0 errors, p95 190 ms |
@@ -68,8 +77,29 @@ is an open, reproducible, end-to-end system that does this.
 <p align="center"><img src="docs/figures/karnataka_mhw_calendar.png" width="80%" alt="Every marine-heatwave day on the Karnataka shelf since 1982 by Hobday category"></p>
 
 
-## Screenshots
-| Phone app (English, 2G-friendly) | Phone app (Kannada) | Dashboard: live outlook | Dashboard: model skill & audit |
+## The website and how it stays light
+| 3D forecast: hover any 25 km cell | Same day as temperature anomaly | On a phone (390 px) |
+|---|---|---|
+| <img src="docs/screenshots/showcase_hover.webp" width="300"> | <img src="docs/screenshots/showcase_anomaly.webp" width="300"> | <img src="docs/screenshots/showcase_mobile_3d.webp" width="160"> |
+
+| Harbours, daily outlook and SMS | 45 years of heatwaves | Does it work? |
+|---|---|---|
+| <img src="docs/screenshots/showcase_harbours.webp" width="300"> | <img src="docs/screenshots/showcase_history.webp" width="300"> | <img src="docs/screenshots/showcase_skill.webp" width="300"> |
+
+* **Stack:** React 19, Vite 8, TypeScript, three.js through @react-three/fiber. The sea is one 112 × 112 mesh whose
+  vertices are the model's grid cells, coloured by a custom GLSL shader (flat-shaded facets, 5° graticule, coastline).
+  `src/kadalcast/showcase_data.py` packs each day's forecast into two small PNG texture atlases plus JSON (≈245 KB
+  in all), which the browser decodes on the CPU, so there is no map server and no API call.
+* **Charts** are hand-built SVG with hover read-outs, direct labels and a colour-blind-safe palette checked against the
+  background.
+* **The low-end gate:** a 1 KB inline script runs before anything else. It sends a visitor to `/lite/` when the phone
+  reports ≤ 2 GB of memory, data-saver mode, a 2G/3G connection, no WebGL, an old browser, or no network, and
+  JavaScript being off does the same through `<noscript>`. The field test checks each case lands on Lite in under
+  0.1 s without loading the 3D bundle. "Low-data version" in the header and `?lite=1` / `?full=1` switch by hand.
+* **Cost on a good connection:** text on screen in 0.6 s, 0.97 MB over 16 requests for the whole 3D site; the 3D
+  code loads only after the page is readable, and it stops drawing when scrolled out of view.
+
+| KadalCast Lite (English, 2G) | KadalCast Lite (Kannada) | Analyst dashboard (Streamlit) | Dashboard: model skill & audit |
 |---|---|---|---|
 | <img src="docs/screenshots/phone_en.png" width="200"> | <img src="docs/screenshots/phone_kn.png" width="200"> | <img src="docs/screenshots/dashboard_live_outlook.png" width="260"> | <img src="docs/screenshots/dashboard_model_skill.png" width="260"> |
 
@@ -161,6 +191,7 @@ flowchart LR
 | Benchmarks | Climatology, persistence, damped persistence (AR(1) per cell/lead/month), LightGBM (26 features, regressor + classifier per lead). | `models/baselines.py`, `models/gbm.py` |
 | Verification | RMSE, anomaly correlation, Brier skill, ROC-AUC, CSI/SEDI, CRPS, reliability, computed with streaming accumulators over ~700 M forecasts per model. | `metrics.py`, `evaluate.py`, `report.py` |
 | Serving | ONNX Runtime inference (no PyTorch), live forecast in ~10 s, FastAPI, Streamlit, static site, daily GitHub Action. | `forecast.py`, `api/`, `dashboard/`, `site.py` |
+| Web | React + Vite + three.js website (3D forecast surface, custom GLSL shader, SVG charts) with a low-end gate to Lite. | `showcase/`, `showcase_data.py` |
 | Field delivery | Offline-first PWA (Workbox), Kannada/English, SMS bulletins, rolling day cache with offline/stale fallback, field tests on emulated 2G/3G/offline. | `web/`, `daycache.py`, `bulletin.py`, `field/` |
 
 ## Quick start on your laptop
@@ -175,11 +206,12 @@ python -m venv .venv
 pip install -e ".[dashboard,dev]"       # runtime only, no PyTorch needed
 
 python -m kadalcast.forecast            # fetch the newest NOAA days and issue a fresh 4-week outlook (~10 s; --offline works too)
-python -m kadalcast.site                # build the phone app + detailed page into site/
+(cd showcase && npm ci && npm run build) # optional: the 3D website (needs Node 20+); skip it and / opens Lite
+python -m kadalcast.site                # build the website, Lite phone app and detailed page into site/
 python field/serve.py site 8080         # open http://127.0.0.1:8080 (try it, then switch your network off)
 streamlit run dashboard/app.py          # dashboard  -> http://localhost:8501
 uvicorn kadalcast.api.app:app --reload  # REST API   -> http://127.0.0.1:8000/docs
-pytest -q                               # 25 tests, run offline
+pytest -q                               # 26 tests, run offline
 ```
 
 The trained model, climatology, LightGBM models, event catalogues, metrics and a forecast are committed, so the

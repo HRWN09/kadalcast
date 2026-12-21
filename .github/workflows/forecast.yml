@@ -27,10 +27,14 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-      - name: "Install runtime (no PyTorch: inference runs on ONNX Runtime) and Workbox"
+          cache-dependency-path: |
+            package-lock.json
+            showcase/package-lock.json
+      - name: "Install runtime (no PyTorch: inference runs on ONNX Runtime), Workbox, and build the WebGL showcase"
         run: |
           pip install -e .
           npm ci --no-audit --no-fund
+          cd showcase && npm ci --no-audit --no-fund && npm run build
       # Rolling cache of daily satellite cut-outs: after the first run only ~1.6 MB/day is downloaded.
       - uses: actions/cache@v4
         with:

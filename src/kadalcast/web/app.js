@@ -18,7 +18,7 @@
         'Percentages are the chance of heatwave conditions on that day, from a computer model tested on 2019–2026 data. ' +
         'During heatwaves, fishers often report sardine and mackerel moving to cooler water. ' +
         'This is not an official warning: always follow INCOIS and Fisheries Department advisories.',
-      dl: 'Downloaded {d}', lang: 'ಕನ್ನಡ'
+      dl: 'Downloaded {d}', full: '3D site (large download)', lang: 'ಕನ್ನಡ'
     },
     kn: {
       sub: 'ಮೀನುಗಾರಿಕಾ ಬಂದರುಗಳಿಗೆ ಕಡಲ ಉಷ್ಣ ಅಲೆ ಮುನ್ಸೂಚನೆ', site: 'ಬಂದರು / ಹವಳ ದಿಬ್ಬ', now: 'ಈಗ',
@@ -36,7 +36,7 @@
         'ಶೇಕಡಾ ಸಂಖ್ಯೆ ಆ ದಿನ ಉಷ್ಣ ಅಲೆ ಪರಿಸ್ಥಿತಿಯ ಸಾಧ್ಯತೆ; 2019–2026 ಮಾಹಿತಿಯಲ್ಲಿ ಪರೀಕ್ಷಿಸಿದ ಕಂಪ್ಯೂಟರ್ ಮಾದರಿಯಿಂದ. ' +
         'ಉಷ್ಣ ಅಲೆಯ ಸಮಯದಲ್ಲಿ ಬೂತಾಯಿ, ಬಂಗುಡೆ ತಂಪಾದ ನೀರಿಗೆ ಹೋಗುತ್ತವೆ ಎಂದು ಮೀನುಗಾರರು ಹೇಳುತ್ತಾರೆ. ' +
         'ಇದು ಅಧಿಕೃತ ಎಚ್ಚರಿಕೆ ಅಲ್ಲ: INCOIS ಮತ್ತು ಮೀನುಗಾರಿಕೆ ಇಲಾಖೆಯ ಸೂಚನೆಗಳನ್ನು ಪಾಲಿಸಿ.',
-      dl: 'ಡೌನ್‌ಲೋಡ್: {d}', lang: 'English'
+      dl: 'ಡೌನ್‌ಲೋಡ್: {d}', full: '3D ಜಾಲತಾಣ (ದೊಡ್ಡ ಡೌನ್‌ಲೋಡ್)', lang: 'English'
     }
   };
   var ICON = { none: '●', watch: '▲', alert: '▲', warning: '⚠' };
@@ -95,7 +95,7 @@
     var dls = dl && !isNaN(dl) ? dstr(new Date(Date.UTC(dl.getFullYear(), dl.getMonth(), dl.getDate()))) + ' ' +
       ('0' + dl.getHours()).slice(-2) + ':' + ('0' + dl.getMinutes()).slice(-2) : '';
     html += '<p class="foot">' + esc(fmt(t.issued, 'd', d.issued)) + (dls ? ' · <span id="dl">' + esc(fmt(t.dl, 'd', dls)) + '</span>' : '') +
-      ' · NOAA OISST v2.1 · <a href="details.html">' + esc(t.details) + '</a></p>';
+      ' · NOAA OISST v2.1 · <a href="../details.html">' + esc(t.details) + '</a> · <a id="full" href="../?full=1">' + esc(t.full) + '</a></p>';
     $('app').innerHTML = html;
     $('site').onchange = function () { state.site = this.value; store.set('kc-site', state.site); render(); };
     $('share').onclick = function () { share(b); };
@@ -156,12 +156,14 @@
 
   var nav = (navigator.language || 'en').toLowerCase();
   state.lang = store.get('kc-lang') || (nav.indexOf('kn') === 0 ? 'kn' : 'en');
-  state.site = store.get('kc-site') || 'malpe';
+  var hs = /[#&]site=([a-z]+)/.exec(location.hash);
+  state.site = (hs && hs[1]) || store.get('kc-site') || 'malpe';
+  if (hs) store.set('kc-site', state.site);
   $('lang').onclick = function () { state.lang = state.lang === 'en' ? 'kn' : 'en'; store.set('kc-lang', state.lang); render(); };
   window.addEventListener('online', function () { state.offline = false; load(); });
   window.addEventListener('offline', function () { state.offline = true; render(); });
   load();
   if ('serviceWorker' in navigator) {
-    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+    window.addEventListener('load', function () { navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(function () {}); });
   }
 })();

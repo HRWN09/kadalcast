@@ -27,13 +27,20 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-      - name: "Build the offline-first site and field-test it on an emulated low-end phone (2G/3G/offline)"
+          cache-dependency-path: |
+            package-lock.json
+            showcase/package-lock.json
+      - name: "Build the WebGL showcase (React + Vite + three.js), type-checked"
         run: |
           npm ci --no-audit --no-fund
+          cd showcase && npm ci --no-audit --no-fund && npx tsc --noEmit && npm run build
+      - name: "Build the site and field-test it: Lite on an emulated budget phone (2G/3G/offline), the low-end gate, the 3D site"
+        run: |
           npx playwright@1 install --with-deps chromium
           python -m kadalcast.site --forecast forecast_out --out site
           npm install --no-save playwright@1
           node field/field_test.cjs site field_results.json field_screens
+          cat field_results.json
 
   windows:
     # The laptop path: runtime + dashboard + tests on Windows (UTF-8 handling, paths, process pools).

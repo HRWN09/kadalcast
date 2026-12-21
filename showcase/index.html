@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KadalCast heatwave forecast</title>
+<meta name="description" content="Four-week marine-heatwave forecasts for 20 fishing harbours on India's west coast, from 45 years of NOAA satellite sea-surface temperature and a probabilistic deep-learning model.">
+<meta name="theme-color" content="#05262b">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="lite/icons/icon-192.png">
+<link rel="manifest" href="lite/manifest.webmanifest">
+<script>
+/* Route low-end devices, slow or data-saving connections, offline visits and old browsers to the 10 KB Lite app
+   before any heavy JavaScript is requested. ?full=1 forces this site, ?lite=1 forces Lite (both remembered). */
+(function () {
+  var w = window, n = navigator, q = location.search, c = n.connection || n.mozConnection || n.webkitConnection || {};
+  var forceFull = /[?&]full=1/.test(q), forceLite = /[?&]lite=1/.test(q), mode = '';
+  try { if (forceFull) localStorage.setItem('kc-mode', 'full'); if (forceLite) localStorage.setItem('kc-mode', 'lite'); mode = localStorage.getItem('kc-mode') || ''; } catch (e) {}
+  var lite = forceLite || (mode === 'lite' && !forceFull), why = lite ? 'chosen' : '';
+  if (!lite && !forceFull && mode !== 'full') {
+    if (c.saveData) { lite = true; why = 'data-saver'; }
+    else if (/2g|3g/.test(c.effectiveType || '')) { lite = true; why = 'slow-network'; }
+    else if (n.deviceMemory && n.deviceMemory <= 2) { lite = true; why = 'low-memory'; }
+    else if (n.onLine === false) { lite = true; why = 'offline'; }
+  }
+  if (!lite && (!w.Promise || !w.IntersectionObserver || !w.fetch)) { lite = true; why = 'old-browser'; }
+  if (!lite) { try { var cv = document.createElement('canvas'); if (!(cv.getContext('webgl2') || cv.getContext('webgl'))) { lite = true; why = 'no-webgl'; } } catch (e) { lite = true; why = 'no-webgl'; } }
+  w.__kcLite = lite; w.__kcWhy = why;
+  if (lite) location.replace('lite/' + (why ? '#from=' + why : ''));
+})();
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=lite/"></noscript>
+<style>html{background:#05262b;color:#e9f4f1}body{margin:0}</style>
+</head>
+<body>
+<div id="root"><p style="font:16px system-ui,sans-serif;padding:24px">Loading the KadalCast forecast… <a style="color:#ffb39e" href="lite/">Open the low-data version</a></p></div>
+<script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

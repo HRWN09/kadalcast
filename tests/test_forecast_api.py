@@ -64,17 +64,28 @@ def test_static_site(forecast_dir, tmp_path):
     from kadalcast.site import build
 
     out = tmp_path / "site"
-    p = build(forecast_dir, out)
-    lite = p.read_text(encoding="utf-8")
+    build(forecast_dir, out)
+    root = (out / "index.html").read_text(encoding="utf-8")
+    assert "lite/" in root  # showcase gate (or the no-Node fallback) always offers the Lite route
+    lite = (out / "lite" / "index.html").read_text(encoding="utf-8")
     assert "__PRERENDER__" not in lite and "Malpe" in lite and "<table class=\"pre\">" in lite  # works without JS
     details = (out / "details.html").read_text(encoding="utf-8")
     assert "__META__" not in details and "karnataka_coast" in details
-    data = json.loads((out / "data.json").read_text(encoding="utf-8"))
+    data = json.loads((out / "lite" / "data.json").read_text(encoding="utf-8"))
     assert len(data["sites"]) == len(SITE_INFO) and len(data["sites"][0]["p"]) == 28
-    # performance budget for 2G phones: first load (HTML + JS + data) under 60 KB before compression
-    first_load = sum((out / f).stat().st_size for f in ("index.html", "app.js", "data.json"))
+    # performance budget for 2G phones: Lite first load (HTML + JS + data) under 60 KB before compression
+    first_load = sum((out / "lite" / f).stat().st_size for f in ("index.html", "app.js", "data.json"))
     assert first_load < 60_000, first_load
-    assert (out / "sw.js").exists() and (out / "manifest.webmanifest").exists()
+    assert (out / "sw.js").exists() and (out / "lite" / "manifest.webmanifest").exists()
+    # showcase data: JSON + texture atlases (29 tiles of 112 x 112 in a 6 x 5 grid)
+    from PIL import Image
+
+    fc = json.loads((out / "data" / "forecast.json").read_text(encoding="utf-8"))
+    assert len(fc["sites"]) == len(SITE_INFO) and len(fc["targets"]) == 28
+    assert Image.open(out / "data" / "prob.png").size == (672, 560)
+    assert Image.open(out / "data" / "mask.png").size == (112, 112)
+    for f in ("history.json", "skill.json"):
+        assert json.loads((out / "data" / f).read_text(encoding="utf-8")) is not None
 
 
 def test_api_site_and_bulletin(forecast_dir, monkeypatch):

@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-WATCHED = ["src", "tests", "dashboard", "field", ".github", "docs/book"]
+WATCHED = ["src", "tests", "dashboard", "field", ".github", "docs/book", "showcase/src"]
 
 
 @pytest.mark.skipif(not shutil.which("git") or not (ROOT / ".git").exists(), reason="not a git checkout")

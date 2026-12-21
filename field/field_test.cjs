@@ -11,6 +11,7 @@ const path = require('path');
 const [siteDir, outJson, screens] = process.argv.slice(2);
 const PORT = 8765;
 const BASE = `http://127.0.0.1:${PORT}/`;
+const LITE = BASE + 'lite/';
 const PHONE = {
   viewport: { width: 360, height: 640 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
   userAgent: 'Mozilla/5.0 (Linux; Android 8.1.0; Redmi 6A) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/90.0 Mobile Safari/537.36',
@@ -52,7 +53,7 @@ async function timeToApp(page, url) {
 (async () => {
   fs.mkdirSync(screens, { recursive: true });
   let server = await startServer();
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
   const results = { profiles: {}, checks: {} };
 
   // 1) Cold + warm visits per network profile (low-end CPU)
@@ -60,12 +61,12 @@ async function timeToApp(page, url) {
     const ctx = await browser.newContext(PHONE);
     const page = await ctx.newPage();
     const { stats } = await instrument(page, net, name.startsWith('4G') ? 1 : 6);
-    const cold = await timeToApp(page, BASE);
+    const cold = await timeToApp(page, LITE);
     const coldBytes = stats.bytes; const coldReq = stats.requests;
     await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 120000 }).catch(() => {});
     await sleep(1500);
     stats.bytes = 0; stats.requests = 0;
-    const warm = await timeToApp(page, BASE);
+    const warm = await timeToApp(page, LITE);
     const mem = await page.evaluate(() => (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e5) / 10 : null));
     results.profiles[name] = {
       cpu_slowdown: name.startsWith('4G') ? 1 : 6,
@@ -81,7 +82,7 @@ async function timeToApp(page, url) {
   const ctx = await browser.newContext(PHONE);
   const page = await ctx.newPage();
   const { cdp } = await instrument(page, NETWORKS['Slow 3G 400 kbps, 400 ms RTT'], 6);
-  await timeToApp(page, BASE);
+  await timeToApp(page, LITE);
   await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 120000 }).catch(() => {});
   await sleep(2000);
   await page.reload(); await page.waitForSelector('#site'); await sleep(1500);  // warms the data cache through the SW
@@ -127,22 +128,70 @@ async function timeToApp(page, url) {
   const ctx2 = await browser.newContext(PHONE);
   const page2 = await ctx2.newPage();
   await page2.route('**/data.json*', async (route) => {
-    const body = JSON.parse(fs.readFileSync(path.join(siteDir, 'data.json'), 'utf8'));
+    const body = JSON.parse(fs.readFileSync(path.join(siteDir, 'lite', 'data.json'), 'utf8'));
     const d = new Date(); d.setUTCDate(d.getUTCDate() - 6); body.issued = d.toISOString().slice(0, 10);
     await route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
   });
-  await page2.goto(BASE); await page2.waitForSelector('#site');
+  await page2.goto(LITE); await page2.waitForSelector('#site');
   results.checks.stale_banner = { shown: (await page2.$('.banner.stale')) !== null, text: await page2.textContent('.banner.stale').catch(() => null) };
   await ctx2.close();
 
-  // JavaScript disabled (e.g. proxy browsers / feature phones): pre-rendered table must still show the forecast
+  // JavaScript disabled (e.g. proxy browsers / feature phones): the main address must route to Lite (noscript
+  // refresh) and its pre-rendered table must still show the forecast
   const ctx3 = await browser.newContext({ ...PHONE, javaScriptEnabled: false });
   const page3 = await ctx3.newPage();
   await page3.goto(BASE);
+  await page3.waitForURL(/\/lite\//, { timeout: 15000 }).catch(() => {});
+  results.checks.gate_no_js = { landed_on: new URL(page3.url()).pathname };
   const rows = await page3.$$eval('table.pre tr', (r) => r.length);
   results.checks.no_javascript = { forecast_table_rows: rows - 1, has_malpe: (await page3.textContent('table.pre')).includes('Malpe') };
   await page3.screenshot({ path: path.join(screens, 'lite_nojs.png'), fullPage: true });
   await ctx3.close();
+
+  // Gate: low-end devices, slow or data-saving connections are routed to Lite before the 3D site loads
+  const gate = {};
+  for (const [name, init] of [
+    ['low_memory_2gb', () => Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 })],
+    ['data_saver', () => Object.defineProperty(navigator, 'connection', { get: () => ({ saveData: true, effectiveType: '4g' }) })],
+    ['slow_3g_network', () => Object.defineProperty(navigator, 'connection', { get: () => ({ saveData: false, effectiveType: '3g' }) })],
+  ]) {
+    const c = await browser.newContext(PHONE);
+    await c.addInitScript(init);
+    const pg = await c.newPage();
+    let heavy = 0;
+    pg.on('request', (r) => { if (/HeatSea|boot-/.test(r.url())) heavy++; });
+    const t = Date.now();
+    await pg.goto(BASE);
+    await pg.waitForSelector('#site', { timeout: 30000 });
+    gate[name] = { landed_on: new URL(pg.url()).pathname, ms: Date.now() - t, heavy_bundles_requested: heavy };
+    await c.close();
+  }
+  results.checks.gate = gate;
+
+  // Capable desktop on 4G: the WebGL showcase loads and draws
+  const ctx4 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page4 = await ctx4.newPage();
+  const { stats: s4 } = await instrument(page4, NETWORKS['4G 9 Mbps, 60 ms RTT'], 1);
+  const errs = [];
+  page4.on('pageerror', (e) => errs.push(e.message));
+  const t4 = Date.now();
+  await page4.goto(BASE + '?full=1');
+  await page4.waitForSelector('.hcard', { timeout: 60000 });
+  const tText = Date.now() - t4;
+  await page4.waitForSelector('.canvas-box canvas', { timeout: 60000 });
+  await page4.waitForTimeout(2500);
+  const drawn = await page4.evaluate(() => {
+    const c = document.querySelector('.canvas-box canvas');
+    const g = document.createElement('canvas'); g.width = 64; g.height = 64;
+    const x = g.getContext('2d'); x.drawImage(c, 0, 0, 64, 64);
+    const d = x.getImageData(0, 0, 64, 64).data; let lit = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 200) lit++;
+    return lit / (64 * 64);
+  });
+  results.checks.showcase_desktop_4g = { text_ready_ms: tText, bytes: s4.bytes, requests: s4.requests,
+    canvas_lit_fraction: Math.round(drawn * 1000) / 1000, page_errors: errs.length,
+    horizontal_overflow: await page4.evaluate(() => document.documentElement.scrollWidth > window.innerWidth) };
+  await ctx4.close();
 
   await browser.close();
   server.kill('SIGKILL');
