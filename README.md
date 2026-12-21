@@ -14,7 +14,9 @@ Actions and publishes a live outlook.
 <p align="center"><img src="docs/screenshots/showcase_hero.webp" width="96%" alt="KadalCast website: the 28-day heatwave forecast for the Arabian Sea as an interactive 3D sea surface, with Malpe pinned"></p>
 
 **The website** is a React + three.js app. The live forecast is a 3D sea you can turn, zoom and scrub through 28 days:
-height is the temperature anomaly, colour is the chance of heatwave conditions, and every cell answers on hover.
+height is the temperature anomaly, colour is the chance of heatwave conditions, and every cell answers on hover. On first
+load the headline resolves word by word out of a blur and the sea rises from a flat sheet, then sweeps to two weeks ahead;
+each section below enters the same way as you scroll.
 Below it are the 20 harbours with SMS bulletins, 45 years of heatwave history, and the model's test scores, all drawn
 from the day's real forecast files. Budget phones, slow networks, data-saver mode and offline visits never download
 the 3D part: a 1 KB check sends them to the 10.6 KB **KadalCast Lite** app instead ([details](#the-website-and-how-it-stays-light)).
@@ -78,6 +80,8 @@ is an open, reproducible, end-to-end system that does this.
 
 
 ## The website and how it stays light
+<p align="center"><img src="docs/screenshots/showcase_intro.webp" width="80%" alt="First load: the headline resolves out of a blur, the sea rises and the forecast sweeps to day 14"></p>
+
 | 3D forecast: hover any 25 km cell | Same day as temperature anomaly | On a phone (390 px) |
 |---|---|---|
 | <img src="docs/screenshots/showcase_hover.webp" width="300"> | <img src="docs/screenshots/showcase_anomaly.webp" width="300"> | <img src="docs/screenshots/showcase_mobile_3d.webp" width="160"> |
@@ -92,11 +96,17 @@ is an open, reproducible, end-to-end system that does this.
   in all), which the browser decodes on the CPU, so there is no map server and no API call.
 * **Charts** are hand-built SVG with hover read-outs, direct labels and a colour-blind-safe palette checked against the
   background.
+* **Motion** uses no animation library: one shared IntersectionObserver adds a class as each block scrolls into view,
+  and CSS moves only opacity, transform and a short blur, so it runs on the compositor. Headlines rise word by word,
+  numbers count up, chart lines draw in, bars grow, and the heatwave calendar rolls down from 1982. A scroll-linked
+  progress line and the hero's lift-away use CSS scroll-driven animations where the browser has them. The mouse wheel
+  always scrolls the page (Ctrl + scroll zooms the sea), vertical swipes scroll on phones, and with *reduce motion*
+  set everything is simply there.
 * **The low-end gate:** a 1 KB inline script runs before anything else. It sends a visitor to `/lite/` when the phone
   reports ≤ 2 GB of memory, data-saver mode, a 2G/3G connection, no WebGL, an old browser, or no network, and
   JavaScript being off does the same through `<noscript>`. The field test checks each case lands on Lite in under
   0.1 s without loading the 3D bundle. "Low-data version" in the header and `?lite=1` / `?full=1` switch by hand.
-* **Cost on a good connection:** text on screen in 0.6 s, 0.97 MB over 16 requests for the whole 3D site; the 3D
+* **Cost on a good connection:** text on screen in 0.55 s, 0.73 MB over 15 requests for the whole 3D site; the 3D
   code loads only after the page is readable, and it stops drawing when scrolled out of view.
 
 | KadalCast Lite (English, 2G) | KadalCast Lite (Kannada) | Analyst dashboard (Streamlit) | Dashboard: model skill & audit |

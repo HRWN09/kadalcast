@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import LineChart, { Keys } from '../charts/LineChart';
 import { fmtDate, type History as H } from '../data';
+import { CountUp, delay, Reveal, SectionHead, useInView } from '../motion';
 
 const CAT_COLORS = ['', '#9b4a36', '#e2643f', '#ff9f80', '#ffe1d6'];
 const CAT_NAMES = ['None', 'Moderate', 'Strong', 'Severe', 'Extreme'];
@@ -68,25 +69,27 @@ export default function History({ h }: { h: H }) {
   const ka = h.annual.karnataka_coast, as = h.annual.arabian_sea;
   const years = ka.years;
   const ticks = years.filter((y) => y % 5 === 0);
+  const ref = useRef<HTMLDivElement>(null);
+  const seen = useInView(ref);
+  const num = { fontSize: 28, fontFamily: 'var(--display)' };
   return (
     <section className="band" id="history">
       <div className="wrap">
-        <div className="head">
-          <h2>Heatwave days on the Karnataka shelf rose from {Math.round(h.karnataka.early)} a year to {Math.round(h.karnataka.late)}</h2>
-          <p className="lede">Every day since 1 January 1982 from NOAA's daily satellite record, judged against a fixed 1983–2012 normal with the standard Hobday et al. (2016) definition: warmer than 90% of past years for that date, five days or more.</p>
-        </div>
-        <div className="grid2">
+        <SectionHead title={`Heatwave days on the Karnataka shelf rose from ${Math.round(h.karnataka.early)} a year to ${Math.round(h.karnataka.late)}`}>
+          <p className="lede fx">Every day since 1 January 1982 from NOAA's daily satellite record, judged against a fixed 1983–2012 normal with the standard Hobday et al. (2016) definition: warmer than 90% of past years for that date, five days or more.</p>
+        </SectionHead>
+        <div ref={ref} className={`grid2 rv${seen ? ' in' : ''}`}>
           <div>
-            <div className="big num">{Math.round(h.karnataka.late)}<em> days</em></div>
-            <p className="muted" style={{ marginTop: 8 }}>a year in a heatwave on the Karnataka shelf in 2017–2026, roughly a third of the year</p>
+            <div className="big num fx"><CountUp to={Math.round(h.karnataka.late)} run={seen} dur={1800} /><em> days</em></div>
+            <p className="muted fx" style={{ marginTop: 8, ...delay(120) }}>a year in a heatwave on the Karnataka shelf in 2017–2026, roughly a third of the year</p>
             <div className="vs">
-              <div><b className="num" style={{ fontSize: 28, fontFamily: 'var(--display)' }}>{Math.round(h.karnataka.early)}</b><p className="small">days a year in 1982–1991</p></div>
-              <div><b className="num" style={{ fontSize: 28, fontFamily: 'var(--display)' }}>+{Math.round(h.karnataka.trend)}</b><p className="small">days a year, every decade</p></div>
-              <div><b className="num" style={{ fontSize: 28, fontFamily: 'var(--display)' }}>{h.karnataka.events_early} → {h.karnataka.events_late}</b><p className="small">separate heatwaves, 1982–2003 vs 2004–2026</p></div>
-              <div><b className="num" style={{ fontSize: 28, fontFamily: 'var(--display)' }}>{Math.round(h.arabian_sea.late)}</b><p className="small">days a year across the whole Arabian Sea now ({Math.round(h.arabian_sea.early)} in the 1980s)</p></div>
+              <div className="fx" style={delay(220)}><b className="num" style={num}><CountUp to={Math.round(h.karnataka.early)} run={seen} delay={220} /></b><p className="small">days a year in 1982–1991</p></div>
+              <div className="fx" style={delay(300)}><b className="num" style={num}>+<CountUp to={Math.round(h.karnataka.trend)} run={seen} delay={300} /></b><p className="small">days a year, every decade</p></div>
+              <div className="fx" style={delay(380)}><b className="num" style={num}>{h.karnataka.events_early} → <CountUp to={h.karnataka.events_late} run={seen} delay={380} /></b><p className="small">separate heatwaves, 1982–2003 vs 2004–2026</p></div>
+              <div className="fx" style={delay(460)}><b className="num" style={num}><CountUp to={Math.round(h.arabian_sea.late)} run={seen} delay={460} /></b><p className="small">days a year across the whole Arabian Sea now ({Math.round(h.arabian_sea.early)} in the 1980s)</p></div>
             </div>
           </div>
-          <div className="card">
+          <div className="card fx" style={delay(200)}>
             <Keys items={[{ label: 'Karnataka shelf', color: 'var(--s1)' }, { label: 'Whole Arabian Sea', color: 'var(--s2)' }]} />
             <LineChart height={300} ariaLabel="Marine-heatwave days per year, 1982 to 2026"
               series={[
@@ -98,25 +101,25 @@ export default function History({ h }: { h: H }) {
           </div>
         </div>
         {h.calendar && (
-          <div style={{ marginTop: 'clamp(28px, 4vw, 48px)' }}>
-            <h3 style={{ marginBottom: 6 }}>Every heatwave day on the Karnataka shelf since 1982</h3>
-            <div className="keys" style={{ marginBottom: 10 }}>
+          <Reveal className="calwrap" style={{ marginTop: 'clamp(28px, 4vw, 48px)' }}>
+            <h3 className="fx" style={{ marginBottom: 6 }}>Every heatwave day on the Karnataka shelf since 1982</h3>
+            <div className="keys fx" style={{ marginBottom: 10, ...delay(100) }}>
               {CAT_NAMES.slice(1).map((n, i) => <span key={n}><i style={{ background: CAT_COLORS[i + 1], height: 10, width: 10 }} />{n}</span>)}
             </div>
             <Calendar cal={h.calendar} />
-          </div>
+          </Reveal>
         )}
         {h.top_events && (
-          <div style={{ marginTop: 'clamp(28px, 4vw, 48px)' }}>
-            <h3 style={{ marginBottom: 10 }}>The six biggest heatwaves on the Karnataka shelf</h3>
+          <Reveal style={{ marginTop: 'clamp(28px, 4vw, 48px)' }}>
+            <h3 className="fx" style={{ marginBottom: 10 }}>The six biggest heatwaves on the Karnataka shelf</h3>
             <div className="tbl"><table className="stack">
-              <thead><tr><th>Began</th><th>Ended</th><th>Days</th><th>Peak above normal</th><th>Category</th></tr></thead>
-              <tbody>{h.top_events.map((e) => (
-                <tr key={e.start}><td data-l="Began">{fmtDate(e.start)}</td><td data-l="Ended">{e.end === h.data[1] ? 'still running' : fmtDate(e.end)}</td>
+              <thead className="fxs"><tr><th>Began</th><th>Ended</th><th>Days</th><th>Peak above normal</th><th>Category</th></tr></thead>
+              <tbody>{h.top_events.map((e, i) => (
+                <tr key={e.start} className="fxs" style={delay(120 + i * 70)}><td data-l="Began">{fmtDate(e.start)}</td><td data-l="Ended">{e.end === h.data[1] ? 'still running' : fmtDate(e.end)}</td>
                   <td data-l="Days">{e.duration_days}</td><td data-l="Peak above normal">+{e.max_intensity_c.toFixed(1)} °C</td><td data-l="Category">{e.category}</td></tr>
               ))}</tbody>
             </table></div>
-          </div>
+          </Reveal>
         )}
       </div>
     </section>

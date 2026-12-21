@@ -1,7 +1,7 @@
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { OrbitControls as OrbitImpl } from 'three-stdlib';
 import type { Fields, Site } from '../data';
 
@@ -13,6 +13,18 @@ export const toZ = (lat: number) => -(lat - LAT_C);
 const LAND_H = 0.55;
 const BASE_Y = -2.2;
 export const seaHeight = (anom: number) => 0.2 + Math.max(-1.6, Math.min(3.2, anom)) * 0.85;
+
+/** Entrance: the basin rises from a flat sheet. `v` runs 0 to 1; `y()` is the vertical scale it gives. */
+interface Rise { v: number; y: () => number; pins: () => number }
+const makeRise = (v: number): Rise => {
+  const r: Rise = {
+    v,
+    y: () => 0.03 + 0.97 * (1 - Math.pow(1 - r.v, 3)),
+    pins: () => Math.max(0, Math.min(1, (r.v - 0.55) / 0.45)),
+  };
+  return r;
+};
+const WIDE_SHIFT = 0.165; // wide screens: push the basin right of centre, clear of the headline
 
 const vertex = /* glsl */ `
 attribute float aProb; attribute float aAnom; attribute float aOcean;
@@ -163,18 +175,25 @@ function Skirt({ fields, lead }: { fields: Fields; lead: number }) {
   return <mesh geometry={geo}><meshBasicMaterial vertexColors side={THREE.DoubleSide} /></mesh>;
 }
 
-function Pins({ fields, sites, lead, selected, onSelect }: { fields: Fields; sites: Site[]; lead: number; selected: string; onSelect: (id: string) => void }) {
+function Pins({ fields, sites, lead, selected, onSelect, rise }: { fields: Fields; sites: Site[]; lead: number; selected: string; onSelect: (id: string) => void; rise: Rise }) {
   const n = fields.n;
+  const g = useRef<THREE.Group>(null);
+  useFrame(() => {
+    const grp = g.current;
+    if (!grp) return;
+    const ys = rise.y(), sc = rise.pins();
+    grp.children.forEach((c) => { c.position.y = (c.userData.h as number) * ys; c.scale.setScalar(Math.max(1e-3, sc)); });
+  });
   const cell = (s: Site) => {
     const col = Math.round((s.lon - 50.125) / 0.25), row = Math.round((27.875 - s.lat) / 0.25);
     return Math.max(0, Math.min(n - 1, row)) * n + Math.max(0, Math.min(n - 1, col));
   };
   return (
-    <group>
+    <group ref={g}>
       {sites.map((s) => {
         const k = cell(s), h = seaHeight(lerpField(fields.anom, lead, k)), on = s.id === selected;
         return (
-          <group key={s.id} position={[toX(s.lon), h, toZ(s.lat)]}>
+          <group key={s.id} position={[toX(s.lon), h * rise.y(), toZ(s.lat)]} userData={{ h }}>
             <mesh position={[0, 0.55, 0]} onClick={(e) => { e.stopPropagation(); onSelect(s.id); }}>
               <cylinderGeometry args={[0.025, 0.025, 1.1, 6]} />
               <meshBasicMaterial color={on ? '#ff9a80' : '#cfe7e1'} transparent opacity={on ? 1 : 0.7} />
@@ -191,16 +210,16 @@ function Pins({ fields, sites, lead, selected, onSelect }: { fields: Fields; sit
 }
 
 /** Keeps a DOM label pinned above the selected harbour (screen-space projection each frame). */
-function Projector({ target, label }: { target: [number, number, number] | null; label: RefObject<HTMLDivElement | null> }) {
+function Projector({ target, label, rise }: { target: [number, number, number] | null; label: RefObject<HTMLDivElement | null>; rise: Rise }) {
   const { camera, size } = useThree();
   const v = useMemo(() => new THREE.Vector3(), []);
   useFrame(() => {
     const el = label.current;
     if (!el) return;
     if (!target) { el.style.opacity = '0'; return; }
-    v.set(...target).project(camera);
+    v.set(target[0], target[1] * rise.y(), target[2]).project(camera);
     const x = (v.x * 0.5 + 0.5) * size.width, y = (-v.y * 0.5 + 0.5) * size.height;
-    el.style.opacity = v.z < 1 ? '1' : '0';
+    el.style.opacity = v.z < 1 ? String(rise.pins()) : '0';
     const half = el.offsetWidth / 2;
     const cx = Math.max(half + 8, Math.min(size.width - half - 8, x));
     el.style.transform = `translate(${cx}px, ${Math.max(el.offsetHeight + 8, y)}px) translate(-50%, -130%)`;
@@ -208,22 +227,43 @@ function Projector({ target, label }: { target: [number, number, number] | null;
   return null;
 }
 
-/** Portrait screens need more distance to fit the 28-degree basin. */
+/** Portrait screens need more distance to fit the 28-degree basin; wide ones shift it right of the headline. */
 function Fit() {
   const { camera, size } = useThree();
   useEffect(() => {
+    const cam = camera as THREE.PerspectiveCamera;
     const aspect = size.width / Math.max(1, size.height);
-    const k = aspect < 1.2 ? Math.min(1.7, 1.0 / aspect + 0.3) : 1;
-    camera.position.set(-15 * k, 29 * k, 40 * k);
-    camera.updateProjectionMatrix();
+    const wide = size.width >= 900 && aspect >= 1.3;
+    const k = aspect < 1.2 ? Math.min(1.7, 1.0 / aspect + 0.3) : wide ? 1.36 : 1;
+    cam.position.set(-15 * k, 29 * k, 40 * k);
+    if (wide) cam.setViewOffset(size.width, size.height, -size.width * WIDE_SHIFT, 0, size.width, size.height);
+    else cam.clearViewOffset();
+    cam.updateProjectionMatrix();
   }, [camera, size.width, size.height]);
   return null;
 }
 
-function Drift({ enabled }: { enabled: boolean }) {
+/** Raises the basin once the first frame is on screen: the surface and its walls grow out of a flat sheet. */
+function RiseGroup({ rise, start, children }: { rise: Rise; start: boolean; children: ReactNode }) {
+  const g = useRef<THREE.Group>(null);
+  const t = useRef(0);
+  useFrame((_, dt) => {
+    if (start && rise.v < 1) {
+      t.current += Math.min(dt, 0.05);
+      rise.v = Math.max(0, Math.min(1, (t.current - 0.15) / 2.0));
+    }
+    if (g.current) g.current.scale.y = rise.y();
+  });
+  return <group ref={g} scale={[1, rise.y(), 1]}>{children}</group>;
+}
+
+function Drift({ enabled, ctl }: { enabled: boolean; ctl: RefObject<OrbitImpl | null> }) {
   // Gentle back-and-forth sweep instead of a full spin; stops on interaction and under reduced motion.
-  const ctl = useRef<OrbitImpl>(null);
   const dir = useRef(1);
+  useEffect(() => {
+    const el = ctl.current?.domElement as HTMLElement | undefined;
+    if (el) el.style.touchAction = 'pan-y';
+  }, [ctl]);
   useFrame(() => {
     const c = ctl.current;
     if (!c) return;
@@ -234,20 +274,24 @@ function Drift({ enabled }: { enabled: boolean }) {
   });
   return <OrbitControls ref={ctl} makeDefault target={[1.5, -0.4, 1]} enablePan={false} enableDamping dampingFactor={0.08}
     minDistance={14} maxDistance={110} minPolarAngle={0.25} maxPolarAngle={1.18} minAzimuthAngle={-0.9} maxAzimuthAngle={0.9}
-    autoRotate={enabled} rotateSpeed={0.6} zoomSpeed={0.7} />;
+    autoRotate={enabled} rotateSpeed={0.6} zoomSpeed={0.7} enableZoom={false} />;
 }
 
 export interface HeatSeaProps {
   fields: Fields; sites: Site[]; lead: number; mode: number; selected: string;
-  onSelect: (id: string) => void; label: string;
+  onSelect: (id: string) => void; label: string; start: boolean;
 }
 
-export default function HeatSea({ fields, sites, lead, mode, selected, onSelect, label }: HeatSeaProps) {
+export default function HeatSea({ fields, sites, lead, mode, selected, onSelect, label, start }: HeatSeaProps) {
   const box = useRef<HTMLDivElement>(null);
+  const ctl = useRef<OrbitImpl>(null);
+  const [live, setLive] = useState(false);
   const [visible, setVisible] = useState(true);
   const [hover, setHover] = useState<Hover | null>(null);
   const [touched, setTouched] = useState(false);
   const reduced = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
+  const rise = useMemo(() => makeRise(reduced ? 1 : 0), [reduced]);
+  const zoomFor = (on: boolean) => { if (ctl.current) ctl.current.enableZoom = on; };
   const labelRef = useRef<HTMLDivElement>(null);
   const sel = sites.find((s) => s.id === selected);
   const selK = sel ? Math.max(0, Math.min(fields.n - 1, Math.round((27.875 - sel.lat) / 0.25))) * fields.n + Math.max(0, Math.min(fields.n - 1, Math.round((sel.lon - 50.125) / 0.25))) : -1;
@@ -263,17 +307,21 @@ export default function HeatSea({ fields, sites, lead, mode, selected, onSelect,
     return () => { io.disconnect(); document.removeEventListener('visibilitychange', vis); };
   }, []);
   return (
-    <div className="canvas-box" ref={box} role="img" aria-label={label} onPointerDown={() => setTouched(true)}>
+    <div className={`canvas-box${live ? ' live' : ''}`} ref={box} role="img" aria-label={label}
+      onPointerDown={(e) => { setTouched(true); if (e.pointerType === 'touch') zoomFor(true); }}
+      onWheelCapture={(e) => zoomFor(e.ctrlKey || e.metaKey)}>
       <Canvas dpr={[1, 2]} frameloop={visible ? 'always' : 'never'} camera={{ position: [-15, 29, 40], fov: 34, near: 0.5, far: 260 }}
-        gl={{ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }}>
-        <color attach="background" args={['#04222a']} />
-        <fog attach="fog" args={['#04222a', 70, 120]} />
-        <Surface fields={fields} lead={lead} mode={mode} onHover={setHover} />
-        <Skirt fields={fields} lead={lead} />
-        <Pins fields={fields} sites={sites} lead={lead} selected={selected} onSelect={onSelect} />
+        gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }}
+        onCreated={() => requestAnimationFrame(() => requestAnimationFrame(() => setLive(true)))}>
+        <fog attach="fog" args={['#062b31', 72, 130]} />
+        <RiseGroup rise={rise} start={start && live}>
+          <Surface fields={fields} lead={lead} mode={mode} onHover={setHover} />
+          <Skirt fields={fields} lead={lead} />
+        </RiseGroup>
+        <Pins fields={fields} sites={sites} lead={lead} selected={selected} onSelect={onSelect} rise={rise} />
         <Fit />
-        <Drift enabled={!reduced && !touched} />
-        <Projector target={sel ? [toX(sel.lon), selH, toZ(sel.lat)] : null} label={labelRef} />
+        <Drift enabled={!reduced && !touched} ctl={ctl} />
+        <Projector target={sel ? [toX(sel.lon), selH, toZ(sel.lat)] : null} label={labelRef} rise={rise} />
       </Canvas>
       {sel && (
         <div ref={labelRef} className="pinlabel" aria-hidden="true">
@@ -281,7 +329,7 @@ export default function HeatSea({ fields, sites, lead, mode, selected, onSelect,
         </div>
       )}
       {hover && (
-        <div className="tip" style={{ left: hover.x, top: hover.y }}>
+        <div className={`tip${hover.x > (box.current?.clientWidth ?? 9999) - 300 ? ' flip' : ''}`} style={{ left: hover.x, top: hover.y }}>
           {hover.land ? <span>Land</span> : (
             <>
               <b>{Math.round(hover.p * 100)}%</b> chance of heatwave conditions<br />

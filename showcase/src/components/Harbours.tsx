@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { delay, Reveal, SectionHead } from '../motion';
 import DayBars from '../charts/DayBars';
 import LineChart, { Keys } from '../charts/LineChart';
 import { addDays, fmtDate, LEVEL_KN, LEVEL_LABEL, weekMean, type Forecast } from '../data';
@@ -17,6 +18,7 @@ function heatColor(p: number) {
 
 export default function Harbours({ f, lead, selected, setSelected }: { f: Forecast; lead: number; selected: string; setSelected: (id: string) => void }) {
   const [copied, setCopied] = useState('');
+  const day = Math.round(lead);
   const ka = f.sites.filter((s) => s.state === 'Karnataka');
   const likely = ka.filter((s) => weekMean(s.p, 3) >= 50).length;
   const site = f.sites.find((s) => s.id === selected) ?? f.sites[0];
@@ -30,18 +32,24 @@ export default function Harbours({ f, lead, selected, setSelected }: { f: Foreca
   return (
     <section className="band deep" id="harbours">
       <div className="wrap">
-        <div className="head">
-          <h2>{likely} of {ka.length} Karnataka harbours are more likely than not to be in a heatwave by week four</h2>
-          <p className="lede">Chance of heatwave conditions at the sea off each harbour, week by week, from the forecast issued with satellite data of {fmtDate(f.issued)}. Pick a harbour for its daily outlook and a ready-to-forward SMS bulletin.</p>
-        </div>
+        <SectionHead title={`${likely} of ${ka.length} Karnataka harbours are more likely than not to be in a heatwave by week four`}>
+          <p className="lede fx">Chance of heatwave conditions at the sea off each harbour, week by week, from the forecast issued with satellite data of {fmtDate(f.issued)}. Pick a harbour for its daily outlook and a ready-to-forward SMS bulletin.</p>
+          <p className="regions fx" style={delay(120)}>
+            <span className="small">Whole-region chance, {day === 0 ? 'today' : `day ${day} (${fmtDate(addDays(f.issued, day), false)})`}:</span>
+            {f.regions.filter((r) => r.id !== 'arabian_sea').map((r) => (
+              <span className="chip" key={r.id}>{r.label} <b>{day === 0 ? Math.round(r.now * 100) : r.p[day - 1]}%</b></span>
+            ))}
+          </p>
+        </SectionHead>
         <div className="harb">
           <div>
             {['Karnataka', ...(showAll ? others : [])].map((st) => (
-              <div key={st}>
-                <p className="group">{st}</p>
+              <Reveal key={st}>
+                <p className="group fx">{st}</p>
                 <div className="hlist">
-                  {f.sites.filter((s) => s.state === st).map((s) => (
-                    <button key={s.id} type="button" className="hcard" aria-pressed={s.id === site.id} onClick={() => setSelected(s.id)}>
+                  {f.sites.filter((s) => s.state === st).map((s, i) => (
+                    <div className="fx" key={s.id} style={delay(60 + Math.min(i, 9) * 55)}>
+                    <button type="button" className="hcard" aria-pressed={s.id === site.id} onClick={() => setSelected(s.id)}>
                       <span className="nm"><b>{s.name}</b><span className="kn">{s.kn}</span></span>
                       <span className={`lvl ${s.level}`}>Now: {LEVEL_LABEL[s.level]} · {s.sst.toFixed(1)} °C</span>
                       <span className="weeks">
@@ -51,15 +59,17 @@ export default function Harbours({ f, lead, selected, setSelected }: { f: Foreca
                         })}
                       </span>
                     </button>
+                    </div>
                   ))}
                 </div>
-              </div>
+              </Reveal>
             ))}
             <button type="button" className="pill" style={{ marginTop: 14 }} aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
               {showAll ? 'Show Karnataka only' : `Show all ${f.sites.length} harbours (${others.join(', ')})`}
             </button>
           </div>
-          <div className="card detail" aria-live="polite">
+          <Reveal className="card detail fx" style={delay(180)}>
+            <div aria-live="polite">
             <h3>{site.name} <span className="kn muted" style={{ fontSize: 15, fontWeight: 400 }}>{site.kn}</span></h3>
             <p className="small">{site.state} · nearest 25 km ocean cell {site.lat.toFixed(2)}°N {site.lon.toFixed(2)}°E</p>
             <div className="stat3">
@@ -91,7 +101,8 @@ export default function Harbours({ f, lead, selected, setSelected }: { f: Foreca
                 </div>
               </>
             )}
-          </div>
+            </div>
+          </Reveal>
         </div>
       </div>
     </section>

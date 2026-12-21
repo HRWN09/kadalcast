@@ -1,5 +1,38 @@
-import type { Forecast } from '../data';
+import { useRef } from 'react';
+import type { Forecast, History, Skill } from '../data';
 import { fmtDate } from '../data';
+import { CountUp, delay, Reveal, SectionHead, useInView } from '../motion';
+
+/** The hero's supporting numbers, moved out of the hero so the first screen has one message. */
+export function Strip({ f, h, s }: { f: Forecast; h: History; s: Skill }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const seen = useInView(ref);
+  const top = h.top_events?.[0];
+  const ongoing = top && top.end === h.data[1];
+  const bss = (k: string) => s.models[k]?.arabian_sea.bss_vs_climatology;
+  const ours = bss('unet')?.[13] ?? 0;
+  const gbm = s.models.gbm ? bss('gbm')?.[s.models.gbm.leads.indexOf(14)] ?? 0 : 0;
+  return (
+    <section className="band strip" aria-label="KadalCast in three numbers">
+      <div ref={ref} className={`wrap rv${seen ? ' in' : ''}`}>
+        {top && (
+          <div className="stat fx" style={delay(0)}>
+            <b><CountUp to={top.duration_days} run={seen} /><em>days{ongoing ? ' and counting' : ''}</em></b>
+            <span>The {top.category.toLowerCase()} heatwave on the Karnataka shelf that began on {fmtDate(top.start)}: the longest since 1982.</span>
+          </div>
+        )}
+        <div className="stat fx" style={delay(140)}>
+          <b><CountUp to={28} run={seen} delay={140} /><em>days ahead</em></b>
+          <span>A fresh forecast every morning for {f.sites.length} harbours and reefs, with an SMS bulletin in English and Kannada.</span>
+        </div>
+        <div className="stat fx" style={delay(280)}>
+          <b><CountUp to={ours} decimals={2} run={seen} delay={280} /><em>Brier skill</em></b>
+          <span>Two weeks ahead on 2019–2026, years it never saw, against {gbm.toFixed(2)} for the best benchmark.</span>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 const STEPS = [
   { n: '16,423 days', t: 'Satellite record', d: "NOAA's daily sea temperature, 1982 to today, streamed from AWS Open Data." },
@@ -14,15 +47,14 @@ export function How() {
   return (
     <section className="band" id="how">
       <div className="wrap">
-        <div className="head">
-          <h2>From satellite pixels to a harbour forecast in six steps</h2>
-          <p className="lede">Everything runs on open data and free infrastructure: no GPU, no paid servers. The daily update downloads about 1.6 MB and finishes in seconds on one CPU core.</p>
-        </div>
-        <div className="steps">
-          {STEPS.map((s) => (
-            <div className="step" key={s.t}><span className="n">{s.n}</span><b>{s.t}</b><p>{s.d}</p></div>
+        <SectionHead title="From satellite pixels to a harbour forecast in six steps">
+          <p className="lede fx">Everything runs on open data and free infrastructure: no GPU, no paid servers. The daily update downloads about 1.6 MB and finishes in seconds on one CPU core.</p>
+        </SectionHead>
+        <Reveal className="steps">
+          {STEPS.map((s, i) => (
+            <div className="step fx" key={s.t} style={delay(200 + i * 110)}><span className="n">{s.n}</span><b>{s.t}</b><p>{s.d}</p></div>
           ))}
-        </div>
+        </Reveal>
       </div>
     </section>
   );
@@ -33,19 +65,30 @@ export function Field() {
     <section className="band deep" id="field">
       <div className="wrap field">
         <div>
-          <h2>Built for a budget phone at the harbour, not a laptop</h2>
-          <p className="lede">Phones that are slow, low on memory, saving data, offline or without JavaScript are sent automatically to KadalCast Lite: a 10 KB Kannada and English app that keeps working with no signal. These figures were measured on an emulated budget Android phone.</p>
-          <div className="ticks">
-            <div><b>3.0 s</b><span>to a usable forecast over 2G, CPU slowed six times</span></div>
-            <div><b>10.6 KB</b><span>first visit; repeat visits use no data at all</span></div>
-            <div><b>Offline</b><span>opens with no network, and says how old the forecast is</span></div>
-            <div><b>1 SMS</b><span>bulletin per harbour, in English and ಕನ್ನಡ, ready to forward</span></div>
-          </div>
-          <div className="ctas"><a className="pill solid" href="lite/">Open KadalCast Lite</a><a className="pill" href="details.html">Classic analyst page</a></div>
+          <SectionHead title="Built for a budget phone at the harbour, not a laptop">
+            <p className="lede fx">Phones that are slow, low on memory, saving data, offline or without JavaScript are sent automatically to KadalCast Lite: a 10 KB Kannada and English app that keeps working with no signal. These figures were measured on an emulated budget Android phone.</p>
+          </SectionHead>
+          <Ticks />
         </div>
-        <div className="phone" aria-hidden="true"><div className="scr"><img src="data/phone.webp" alt="" decoding="async" width="480" height="1014" /></div></div>
+        <Reveal className="phone-wrap"><div className="phone fx" aria-hidden="true"><div className="scr"><img src="data/phone.webp" alt="" decoding="async" width="480" height="1014" /></div></div></Reveal>
       </div>
     </section>
+  );
+}
+
+function Ticks() {
+  const ref = useRef<HTMLDivElement>(null);
+  const seen = useInView(ref);
+  return (
+    <div ref={ref} className={`rv${seen ? ' in' : ''}`}>
+      <div className="ticks">
+        <div className="fx" style={delay(0)}><b><CountUp to={3} decimals={1} run={seen} dur={1100} /> s</b><span>to a usable forecast over 2G, CPU slowed six times</span></div>
+        <div className="fx" style={delay(110)}><b><CountUp to={10.6} decimals={1} run={seen} dur={1100} delay={110} /> KB</b><span>first visit; repeat visits use no data at all</span></div>
+        <div className="fx" style={delay(220)}><b>Offline</b><span>opens with no network, and says how old the forecast is</span></div>
+        <div className="fx" style={delay(330)}><b>1 SMS</b><span>bulletin per harbour, in English and ಕನ್ನಡ, ready to forward</span></div>
+      </div>
+      <div className="ctas fx" style={delay(440)}><a className="pill solid" href="lite/">Open KadalCast Lite</a><a className="pill" href="details.html">Classic analyst page</a></div>
+    </div>
   );
 }
 

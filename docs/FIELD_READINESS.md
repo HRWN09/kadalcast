@@ -48,12 +48,12 @@ bundles" counts requests for the 3D site's JavaScript.
 
 | Visitor | Lands on | Time | Heavy bundles downloaded |
 |---|---|---|---|
-| Phone reporting 2 GB of memory | `/lite/` | 85 ms | 0 |
-| Data-saver mode on | `/lite/` | 91 ms | 0 |
-| Slow 3G connection | `/lite/` | 82 ms | 0 |
+| Phone reporting 2 GB of memory | `/lite/` | 89 ms | 0 |
+| Data-saver mode on | `/lite/` | 84 ms | 0 |
+| Slow 3G connection | `/lite/` | 88 ms | 0 |
 | JavaScript disabled | `/lite/` (through `<noscript>`) | – | 0 |
 | No WebGL, old browser, or offline | `/lite/` (same script; not run as separate cases) | – | 0 |
-| Desktop on 4G | 3D site: text in 0.59 s, 0.97 MB in 16 requests, 0 page errors | | |
+| Desktop on 4G | 3D site: text in 0.55 s, 0.73 MB in 15 requests, 0 page errors | | |
 
 The Lite app links to the 3D site ("3D site (large download)"), and the 3D site's header has a "Low-data version"
 button; either choice is remembered on the phone.

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useInView } from '../motion';
 
 export function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -22,11 +23,12 @@ interface Props {
   series: Series[]; height?: number; yMin?: number; yMax?: number; xMin?: number; xMax?: number;
   xTicks: number[]; xFmt?: (x: number) => string; yTicks: number[]; yFmt?: (y: number) => string;
   tipX?: (x: number) => string; tipY?: (y: number) => string; zero?: boolean; endLabels?: boolean; ariaLabel: string;
-  marker?: number;
+  marker?: number; animKey?: string;
 }
 
 export default function LineChart(p: Props) {
   const [ref, w] = useWidth<HTMLDivElement>();
+  const drawn = useInView(ref);
   const [hx, setHx] = useState<number | null>(null);
   const H = p.height ?? 280;
   const showEnd = p.endLabels !== false && w >= 480; // on phones the legend above carries identity
@@ -85,7 +87,7 @@ export default function LineChart(p: Props) {
   }).filter((v): v is NonNullable<typeof v> => !!v);
 
   return (
-    <div className="chart" ref={ref}>
+    <div className={`chart${drawn ? ' drawn' : ''}`} ref={ref}>
       <svg width={w} height={H} role="img" aria-label={p.ariaLabel}>
         <g className="grid">
           {p.yTicks.map((t) => <line key={t} x1={m.l} x2={w - m.r} y1={Y(t)} y2={Y(t)} />)}
@@ -96,14 +98,15 @@ export default function LineChart(p: Props) {
           {xTicks.map((t) => <text key={t} x={X(t)} y={H - 8} textAnchor="middle">{xFmt(t)}</text>)}
         </g>
         {p.marker != null && <line x1={X(p.marker)} x2={X(p.marker)} y1={m.t} y2={H - m.b} stroke="#ff9a80" strokeDasharray="3 4" />}
-        {paths.map(({ s, d, band }) => (
-          <g key={s.id}>
-            {band && <path d={band} fill={s.color} opacity={0.16} />}
-            <path d={d} fill="none" stroke={s.color} strokeWidth={s.width ?? 2} strokeDasharray={s.dash} strokeLinejoin="round" strokeLinecap="round" />
+        {paths.map(({ s, d, band }, i) => (
+          <g key={`${s.id}-${p.animKey ?? ''}`} style={{ ['--i' as string]: i } as CSSProperties}>
+            {band && <path className="fade" d={band} fill={s.color} fillOpacity={0.16} style={{ ['--fd' as string]: '.6s' } as CSSProperties} />}
+            {s.dash ? <path className="fade" d={d} fill="none" stroke={s.color} strokeWidth={s.width ?? 2} strokeDasharray={s.dash} strokeLinejoin="round" strokeLinecap="round" />
+              : <path className="ln" pathLength={1} d={d} fill="none" stroke={s.color} strokeWidth={s.width ?? 2} strokeLinejoin="round" strokeLinecap="round" />}
           </g>
         ))}
         {showEnd && ends.map((e) => (
-          <g key={e.s.id}>
+          <g key={`${e.s.id}-${p.animKey ?? ''}`} className="fade" style={{ ['--fd' as string]: '1.1s' } as CSSProperties}>
             <circle cx={e.x} cy={Y(e.s.y[e.s.y.length - 1] ?? 0)} r={4} fill={e.s.color} stroke="#05262b" strokeWidth={2} />
             <text className="lbl" x={e.x + 8} y={e.y + 4}>{e.s.label}</text>
           </g>

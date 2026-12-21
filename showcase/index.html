@@ -30,10 +30,15 @@
 })();
 </script>
 <noscript><meta http-equiv="refresh" content="0; url=lite/"></noscript>
-<style>html{background:#05262b;color:#e9f4f1}body{margin:0}</style>
+<style>html{background:#031c20;color:#e9f4f1}body{margin:0}
+.splash{min-height:100vh;min-height:100svh;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;font:15px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:radial-gradient(58% 70% at 68% 48%,#0d3f46 0%,#062d33 48%,#031c20 100%)}
+.splash b{font-family:'Archivo Variable',system-ui,sans-serif;font-stretch:118%;font-weight:800;font-size:clamp(30px,5vw,46px);letter-spacing:-.01em;background:linear-gradient(90deg,#7fa39d 20%,#e9f4f1 50%,#7fa39d 80%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:kc-sh 1.8s linear infinite}
+.splash span{color:#7fa39d}.splash a{color:#ffb39e;font-size:14px;margin-top:8px}
+@keyframes kc-sh{from{background-position:100% 0}to{background-position:-100% 0}}
+@media (prefers-reduced-motion:reduce){.splash b{animation:none;background:none;color:#e9f4f1}}</style>
 </head>
 <body>
-<div id="root"><p style="font:16px system-ui,sans-serif;padding:24px">Loading the KadalCast forecast… <a style="color:#ffb39e" href="lite/">Open the low-data version</a></p></div>
+<div id="root"><div class="splash" role="status"><b>KadalCast</b><span>Loading today's sea forecast</span><a href="lite/">Low-data version</a></div></div>
 <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>
