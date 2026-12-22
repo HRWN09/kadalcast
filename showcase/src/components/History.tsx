@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import LineChart, { Keys } from '../charts/LineChart';
 import { fmtDate, type History as H } from '../data';
-import { CountUp, delay, Reveal, SectionHead, useInView } from '../motion';
+import { delay, Reveal, SectionHead, useInView } from '../motion';
+import { CountUp } from '../Roll';
 
 const CAT_COLORS = ['', '#9b4a36', '#e2643f', '#ff9f80', '#ffe1d6'];
 const CAT_NAMES = ['None', 'Moderate', 'Strong', 'Severe', 'Extreme'];
@@ -23,7 +24,7 @@ function Calendar({ cal }: { cal: NonNullable<H['calendar']> }) {
       c.width = w * dpr; c.height = h * dpr; c.style.height = `${h}px`;
       const g = c.getContext('2d')!;
       g.scale(dpr, dpr);
-      g.fillStyle = '#031c20'; g.fillRect(0, 0, w, h);
+      g.clearRect(0, 0, w, h);
       g.font = '11px Inter Variable, system-ui, sans-serif'; g.fillStyle = '#7fa39d';
       MONTH_START.forEach((d, i) => g.fillText(MONTHS[i], L + (d - 1) * cell + 2, 12));
       cal.rows.forEach((row, r) => {

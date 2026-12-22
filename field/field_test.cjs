@@ -159,7 +159,7 @@ async function timeToApp(page, url) {
     await c.addInitScript(init);
     const pg = await c.newPage();
     let heavy = 0;
-    pg.on('request', (r) => { if (/HeatSea|boot-/.test(r.url())) heavy++; });
+    pg.on('request', (r) => { if (/engine-|boot-|relief\.png/.test(r.url())) heavy++; });
     const t = Date.now();
     await pg.goto(BASE);
     await pg.waitForSelector('#site', { timeout: 30000 });
@@ -178,16 +178,18 @@ async function timeToApp(page, url) {
   await page4.goto(BASE + '?full=1');
   await page4.waitForSelector('.hcard', { timeout: 60000 });
   const tText = Date.now() - t4;
-  await page4.waitForSelector('.canvas-box canvas', { timeout: 60000 });
-  await page4.waitForTimeout(2500);
-  const drawn = await page4.evaluate(() => {
-    const c = document.querySelector('.canvas-box canvas');
-    const g = document.createElement('canvas'); g.width = 64; g.height = 64;
-    const x = g.getContext('2d'); x.drawImage(c, 0, 0, 64, 64);
-    const d = x.getImageData(0, 0, 64, 64).data; let lit = 0;
-    for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 200) lit++;
-    return lit / (64 * 64);
-  });
+  await page4.waitForSelector('.stage.live canvas.sea', { timeout: 60000 });
+  await page4.waitForTimeout(6000);
+  // look at the screen itself: how much of the 3D stage is lit by the warm sea?
+  const png = (await page4.screenshot({ type: 'png' })).toString('base64');
+  const drawn = await page4.evaluate(async (b64) => {
+    const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode();
+    const g = document.createElement('canvas'); g.width = 96; g.height = 60;
+    const x = g.getContext('2d'); x.drawImage(im, 0, 0, 96, 60);
+    const d = x.getImageData(0, 0, 96, 60).data; let lit = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 120 && d[i] > d[i + 2] * 1.5) lit++;
+    return lit / (96 * 60);
+  }, png);
   results.checks.showcase_desktop_4g = { text_ready_ms: tText, bytes: s4.bytes, requests: s4.requests,
     canvas_lit_fraction: Math.round(drawn * 1000) / 1000, page_errors: errs.length,
     horizontal_overflow: await page4.evaluate(() => document.documentElement.scrollWidth > window.innerWidth) };

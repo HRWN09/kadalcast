@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import LineChart, { Keys } from '../charts/LineChart';
 import type { Skill as S } from '../data';
-import { CountUp, delay, Reveal, SectionHead, useInView } from '../motion';
+import { delay, Reveal, SectionHead, useInView } from '../motion';
+import { CountUp } from '../Roll';
 
 const MODELS: { key: string; label: string; color: string; dash?: string; width?: number }[] = [
   { key: 'unet', label: 'KadalCast', color: '#ec5a3a', width: 3 },

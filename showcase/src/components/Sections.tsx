@@ -1,7 +1,8 @@
 import { useRef } from 'react';
 import type { Forecast, History, Skill } from '../data';
 import { fmtDate } from '../data';
-import { CountUp, delay, Reveal, SectionHead, useInView } from '../motion';
+import { delay, Reveal, SectionHead, useInView } from '../motion';
+import { CountUp } from '../Roll';
 
 /** The hero's supporting numbers, moved out of the hero so the first screen has one message. */
 export function Strip({ f, h, s }: { f: Forecast; h: History; s: Skill }) {
@@ -87,7 +88,7 @@ function Ticks() {
         <div className="fx" style={delay(220)}><b>Offline</b><span>opens with no network, and says how old the forecast is</span></div>
         <div className="fx" style={delay(330)}><b>1 SMS</b><span>bulletin per harbour, in English and ಕನ್ನಡ, ready to forward</span></div>
       </div>
-      <div className="ctas fx" style={delay(440)}><a className="pill solid" href="lite/">Open KadalCast Lite</a><a className="pill" href="details.html">Classic analyst page</a></div>
+      <div className="ctas fx" style={delay(440)}><a className="pill solid glass-coral" href="lite/">Open KadalCast Lite</a><a className="pill" href="details.html">Classic analyst page</a></div>
     </div>
   );
 }

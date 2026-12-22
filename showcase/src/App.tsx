@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import Harbours from './components/Harbours';
-import Hero from './components/Hero';
 import History from './components/History';
 import { Field, Footer, How, Strip } from './components/Sections';
 import Skill from './components/Skill';
+import Voyage from './components/Voyage';
 import { loadAll, loadFields, type Fields, type Forecast, type History as H, type Skill as S } from './data';
 import { REDUCED } from './motion';
 
@@ -27,8 +27,6 @@ export default function App() {
   const [data, setData] = useState<{ f: Forecast; h: H; s: S } | null>(null);
   const [fields, setFields] = useState<Fields | null>(null);
   const [err, setErr] = useState('');
-  const [lead, setLead] = useState(REDUCED ? 14 : 0);
-  const [mode, setMode] = useState(0);
   const [selected, setSelected] = useState('malpe');
   const [webgl] = useState(hasWebGL);
   const [go, setGo] = useState(false);
@@ -53,21 +51,19 @@ export default function App() {
     return () => { off = true; };
   }, [data]);
 
-  // Opening move: once the sea has risen, sweep the forecast from today to two weeks ahead.
+  // Glass that answers the pointer: a soft sheen follows it across whichever control it is over.
   useEffect(() => {
-    if (!fields || !go || REDUCED) return;
-    let raf = 0, t0 = 0;
-    const step = (t: number) => {
-      if (!t0) t0 = t + 900;
-      const k = Math.max(0, Math.min(1, (t - t0) / 2600));
-      setLead(14 * (1 - Math.pow(1 - k, 3)));
-      if (k < 1) raf = requestAnimationFrame(step);
+    const move = (e: PointerEvent) => {
+      const el = (e.target as Element | null)?.closest?.<HTMLElement>('.glass, .glass-coral, .sheen');
+      if (!el) return;
+      const b = el.getBoundingClientRect();
+      el.style.setProperty('--gx', `${e.clientX - b.left}px`); el.style.setProperty('--gy', `${e.clientY - b.top}px`);
     };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [fields, go]);
+    window.addEventListener('pointermove', move, { passive: true });
+    return () => window.removeEventListener('pointermove', move);
+  }, []);
 
-  // Header turns solid once the page leaves the top; one passive listener, at most one update per frame.
+  // One passive scroll listener, at most one update per frame.
   useEffect(() => {
     let raf = 0;
     const on = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; setSolid(window.scrollY > 12); }); };
@@ -94,20 +90,19 @@ export default function App() {
     <>
       <header className={`top${solid ? ' solid' : ''}${go ? ' go' : ''}`}>
         <div className="wrap">
-          <a className="brand" href="#top"><b>KadalCast</b><span>ಕಡಲ್‌ಕಾಸ್ಟ್</span></a>
-          <nav className="nav" aria-label="Sections">
+          <a className="brand glass" data-glass href="#top"><b>KadalCast</b><span>ಕಡಲ್‌ಕಾಸ್ಟ್</span></a>
+          <nav className="nav glass" data-glass aria-label="Sections">
             {NAV.map(([id, label]) => <a key={id} href={`#${id}`} className={active === id ? 'on' : undefined} aria-current={active === id ? 'true' : undefined}>{label}</a>)}
           </nav>
-          <a className="pill" href="lite/" onClick={() => { try { localStorage.setItem('kc-mode', 'lite'); } catch { /* private mode */ } }}>
+          <a className="pill glass" data-glass href="lite/" onClick={() => { try { localStorage.setItem('kc-mode', 'lite'); } catch { /* private mode */ } }}>
             <span className="long">Low-data version</span><span className="short">Lite version</span></a>
         </div>
         <i className="progress" aria-hidden="true" />
       </header>
       <main>
-        <Hero f={f} h={h} fields={fields} lead={lead} setLead={setLead} mode={mode} setMode={setMode}
-          selected={selected} setSelected={setSelected} webgl={webgl} go={go} />
-        <Strip f={f} h={h} s={s} />
-        <Harbours f={f} lead={lead} selected={selected} setSelected={setSelected} />
+        <Voyage f={f} h={h} s={s} fields={fields} selected={selected} setSelected={setSelected} webgl={webgl} go={go} />
+        {(REDUCED || !webgl) && <Strip f={f} h={h} s={s} />}
+        <Harbours f={f} selected={selected} setSelected={setSelected} />
         <History h={h} />
         <Skill s={s} />
         <How />

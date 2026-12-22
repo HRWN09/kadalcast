@@ -1,24 +1,14 @@
 import { useEffect, useState } from 'react';
+import { useDay } from '../day';
 import { delay, Reveal, SectionHead } from '../motion';
 import DayBars from '../charts/DayBars';
 import LineChart, { Keys } from '../charts/LineChart';
+import { heatColor } from './Dock';
 import { addDays, fmtDate, LEVEL_KN, LEVEL_LABEL, weekMean, type Forecast } from '../data';
 
-function heatColor(p: number) {
-  // same ramp as the map, as CSS
-  const stops: [number, number[]][] = [[0, [13, 61, 69]], [25, [51, 74, 77]], [50, [168, 81, 60]], [75, [242, 113, 79]], [100, [255, 213, 195]]];
-  for (let i = 1; i < stops.length; i++) {
-    if (p <= stops[i][0]) {
-      const [a, ca] = stops[i - 1], [b, cb] = stops[i], t = (p - a) / (b - a);
-      return `rgb(${ca.map((v, j) => Math.round(v + (cb[j] - v) * t)).join(',')})`;
-    }
-  }
-  return 'rgb(255,213,195)';
-}
-
-export default function Harbours({ f, lead, selected, setSelected }: { f: Forecast; lead: number; selected: string; setSelected: (id: string) => void }) {
+export default function Harbours({ f, selected, setSelected }: { f: Forecast; selected: string; setSelected: (id: string) => void }) {
   const [copied, setCopied] = useState('');
-  const day = Math.round(lead);
+  const day = useDay();
   const ka = f.sites.filter((s) => s.state === 'Karnataka');
   const likely = ka.filter((s) => weekMean(s.p, 3) >= 50).length;
   const site = f.sites.find((s) => s.id === selected) ?? f.sites[0];
@@ -49,7 +39,7 @@ export default function Harbours({ f, lead, selected, setSelected }: { f: Foreca
                 <div className="hlist">
                   {f.sites.filter((s) => s.state === st).map((s, i) => (
                     <div className="fx" key={s.id} style={delay(60 + Math.min(i, 9) * 55)}>
-                    <button type="button" className="hcard" aria-pressed={s.id === site.id} onClick={() => setSelected(s.id)}>
+                    <button type="button" className="hcard sheen" aria-pressed={s.id === site.id} onClick={() => setSelected(s.id)}>
                       <span className="nm"><b>{s.name}</b><span className="kn">{s.kn}</span></span>
                       <span className={`lvl ${s.level}`}>Now: {LEVEL_LABEL[s.level]} · {s.sst.toFixed(1)} °C</span>
                       <span className="weeks">
@@ -78,7 +68,7 @@ export default function Harbours({ f, lead, selected, setSelected }: { f: Foreca
               <div><b className={`num`}>{LEVEL_LABEL[site.level]}</b><span>level now · <span className="kn">{LEVEL_KN[site.level]}</span></span></div>
             </div>
             <p className="small" style={{ margin: '14px 0 6px' }}>Chance of heatwave conditions each day (dark part: Alert level or higher)</p>
-            <DayBars p={site.p} pa={site.pa} issued={f.issued} lead={lead} />
+            <DayBars p={site.p} pa={site.pa} issued={f.issued} lead={day} />
             <p className="small" style={{ margin: '14px 0 6px' }}>Sea temperature outlook, °C</p>
             <Keys items={[{ label: 'Forecast, 80% range shaded', color: '#ec5a3a' }, { label: 'Heatwave line', color: '#fbb315', dash: true }, { label: 'Normal for the date', color: '#7fa39d' }]} />
             <LineChart height={200} endLabels={false} ariaLabel={`Sea temperature forecast for ${site.name}`}
@@ -89,7 +79,7 @@ export default function Harbours({ f, lead, selected, setSelected }: { f: Foreca
               ]}
               xTicks={[1, 7, 14, 21, 28]} xFmt={(v) => (v === 1 ? 'day 1' : String(v))} tipX={(v) => `Day ${v} · ${fmtDate(addDays(f.issued, v), false)}`}
               yTicks={yt} yMin={yt[0]} yMax={yt[yt.length - 1]} yFmt={(v) => v.toFixed(1)} tipY={(v) => `${v.toFixed(1)} °C`}
-              marker={Math.round(lead) || undefined} />
+              marker={day || undefined} />
             {site.bulletin.en && (
               <>
                 <p className="bul">{site.bulletin.en}</p>

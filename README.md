@@ -11,15 +11,14 @@ standard Hobday et al. definition, and a **probabilistic U-Net** forecasts the c
 conditions for every 25 km cell of the Arabian Sea **1–28 days ahead**. It runs itself every day in GitHub
 Actions and publishes a live outlook.
 
-<p align="center"><img src="docs/screenshots/showcase_hero.webp" width="96%" alt="KadalCast website: the 28-day heatwave forecast for the Arabian Sea as an interactive 3D sea surface, with Malpe pinned"></p>
+<p align="center"><img src="docs/screenshots/showcase_intro.webp" width="96%" alt="The KadalCast website opening: water runs off the lens, a block of the Arabian Sea rises, and heat spreads across it from Malpe"></p>
 
-**The website** is a React + three.js app. The live forecast is a 3D sea you can turn, zoom and scrub through 28 days:
-height is the temperature anomaly, colour is the chance of heatwave conditions, and every cell answers on hover. On first
-load the headline resolves word by word out of a blur and the sea rises from a flat sheet, then sweeps to two weeks ahead;
-each section below enters the same way as you scroll.
-Below it are the 20 harbours with SMS bulletins, 45 years of heatwave history, and the model's test scores, all drawn
-from the day's real forecast files. Budget phones, slow networks, data-saver mode and offline visits never download
-the 3D part: a 1 KB check sends them to the 10.6 KB **KadalCast Lite** app instead ([details](#the-website-and-how-it-stays-light)).
+**The website** is one flight over the live forecast. A block of the Arabian Sea rises out of dark water with the real
+Western Ghats behind it and the real seabed along its cut sides, and the heat catches at Malpe and spreads. Scrolling
+flies you down to the harbour lights, up over the basin while 28 days of forecast pass, and in to one harbour. The
+controls are liquid glass that truly bends the sea behind it. Below are all 20 harbours with SMS bulletins, 45 years of
+heatwaves and the model's test scores. Budget phones, slow networks, data-saver mode and offline visits never download
+any of this: a 1 KB check sends them to the 10.6 KB **KadalCast Lite** app ([details](#the-website-and-how-it-stays-light)).
 
 <p align="center"><img src="docs/figures/mhw_days_per_year.png" width="88%" alt="Marine-heatwave days per year in the Arabian Sea and on the Karnataka shelf, 1982 to 2026"></p>
 
@@ -80,34 +79,38 @@ is an open, reproducible, end-to-end system that does this.
 
 
 ## The website and how it stays light
-<p align="center"><img src="docs/screenshots/showcase_intro.webp" width="80%" alt="First load: the headline resolves out of a blur, the sea rises and the forecast sweeps to day 14"></p>
+<p align="center"><img src="docs/screenshots/showcase_hero.webp" width="96%" alt="KadalCast hero: the 14-day forecast as a glowing block of sea with liquid-glass controls"></p>
 
-| 3D forecast: hover any 25 km cell | Same day as temperature anomaly | On a phone (390 px) |
+| Right now, off Karnataka | The next 28 days | Your harbour |
 |---|---|---|
-| <img src="docs/screenshots/showcase_hover.webp" width="300"> | <img src="docs/screenshots/showcase_anomaly.webp" width="300"> | <img src="docs/screenshots/showcase_mobile_3d.webp" width="160"> |
+| <img src="docs/screenshots/showcase_now.webp" width="300" alt="Glass numerals reading 247 days over a red sea at dawn"> | <img src="docs/screenshots/showcase_month.webp" width="300" alt="The basin from above on day 17"> | <img src="docs/screenshots/showcase_harbour.webp" width="300" alt="Malpe's light with a glass card of its four-week chances"> |
 
-| Harbours, daily outlook and SMS | 45 years of heatwaves | Does it work? |
-|---|---|---|
-| <img src="docs/screenshots/showcase_harbours.webp" width="300"> | <img src="docs/screenshots/showcase_history.webp" width="300"> | <img src="docs/screenshots/showcase_skill.webp" width="300"> |
+| Harbours, daily outlook and SMS | 45 years of heatwaves | Does it work? | On a phone |
+|---|---|---|---|
+| <img src="docs/screenshots/showcase_harbours.webp" width="230"> | <img src="docs/screenshots/showcase_history.webp" width="230"> | <img src="docs/screenshots/showcase_skill.webp" width="230"> | <img src="docs/screenshots/showcase_mobile.webp" width="120"> |
 
-* **Stack:** React 19, Vite 8, TypeScript, three.js through @react-three/fiber. The sea is one 112 × 112 mesh whose
-  vertices are the model's grid cells, coloured by a custom GLSL shader (flat-shaded facets, 5° graticule, coastline).
-  `src/kadalcast/showcase_data.py` packs each day's forecast into two small PNG texture atlases plus JSON (≈245 KB
-  in all), which the browser decodes on the CPU, so there is no map server and no API call.
-* **Charts** are hand-built SVG with hover read-outs, direct labels and a colour-blind-safe palette checked against the
-  background.
-* **Motion** uses no animation library: one shared IntersectionObserver adds a class as each block scrolls into view,
-  and CSS moves only opacity, transform and a short blur, so it runs on the compositor. Headlines rise word by word,
-  numbers count up, chart lines draw in, bars grow, and the heatwave calendar rolls down from 1982. A scroll-linked
-  progress line and the hero's lift-away use CSS scroll-driven animations where the browser has them. The mouse wheel
-  always scrolls the page (Ctrl + scroll zooms the sea), vertical swipes scroll on phones, and with *reduce motion*
-  set everything is simply there.
+* **Stack:** React 19, Vite 8, TypeScript and plain three.js with hand-written GLSL (`showcase/src/sea/`). No 3D wrapper
+  and no animation library.
+* **What is data and what is light.** Colour is the chance of heatwave conditions and height is the temperature
+  anomaly, for every 25 km cell and every day. Each spark belongs to one real cell and glows only while that cell's
+  chance beats its own random draw, so an 80% sea has 80% of its sparks alight. Coastline, mountains and seabed come from
+  public elevation data (`scripts/build_relief.py`, 86 KB). Ripples, dawn and reflections are decoration and never move
+  a data value; the picture is lightly smoothed, while tooltips, labels and charts read the exact numbers.
+* **Liquid glass.** The scene is rendered to a texture, then a final pass bends it through every glass control: real
+  refraction at a rounded lip, slight colour splitting, frosted centres, water beads, a dent under the pointer. The big
+  numerals are lenses too. Controls are ordinary HTML buttons and a range slider on top, so keyboard and screen readers
+  work; without WebGL the same controls fall back to CSS glass.
+* **One day clock.** The scroll, the play button, the slider and the arrow keys all drive the same forecast day. React
+  redraws the sections below only once the day settles, so scrubbing stays smooth.
+* **It looks after the machine.** Picture quality starts from the graphics chip and steps down if frames run slow;
+  drawing stops off-screen. With *reduce motion* set there is no flight: one still scene, the facts as text, and no
+  drawing at all while idle.
 * **The low-end gate:** a 1 KB inline script runs before anything else. It sends a visitor to `/lite/` when the phone
   reports ≤ 2 GB of memory, data-saver mode, a 2G/3G connection, no WebGL, an old browser, or no network, and
-  JavaScript being off does the same through `<noscript>`. The field test checks each case lands on Lite in under
-  0.1 s without loading the 3D bundle. "Low-data version" in the header and `?lite=1` / `?full=1` switch by hand.
-* **Cost on a good connection:** text on screen in 0.55 s, 0.73 MB over 15 requests for the whole 3D site; the 3D
-  code loads only after the page is readable, and it stops drawing when scrolled out of view.
+  JavaScript being off does the same through `<noscript>`. The field test checks these cases land on Lite in about 0.1 s
+  without loading the 3D code. "Low-data version" in the header and `?lite=1` / `?full=1` switch by hand.
+* **Cost on a good connection:** text on screen in about 0.7 s, 0.72 MB over 17 requests for the
+  whole 3D site. The 3D code (150 KB compressed) loads only after the page is readable.
 
 | KadalCast Lite (English, 2G) | KadalCast Lite (Kannada) | Analyst dashboard (Streamlit) | Dashboard: model skill & audit |
 |---|---|---|---|
@@ -201,7 +204,7 @@ flowchart LR
 | Benchmarks | Climatology, persistence, damped persistence (AR(1) per cell/lead/month), LightGBM (26 features, regressor + classifier per lead). | `models/baselines.py`, `models/gbm.py` |
 | Verification | RMSE, anomaly correlation, Brier skill, ROC-AUC, CSI/SEDI, CRPS, reliability, computed with streaming accumulators over ~700 M forecasts per model. | `metrics.py`, `evaluate.py`, `report.py` |
 | Serving | ONNX Runtime inference (no PyTorch), live forecast in ~10 s, FastAPI, Streamlit, static site, daily GitHub Action. | `forecast.py`, `api/`, `dashboard/`, `site.py` |
-| Web | React + Vite + three.js website (3D forecast surface, custom GLSL shader, SVG charts) with a low-end gate to Lite. | `showcase/`, `showcase_data.py` |
+| Web | React + Vite + three.js website (scroll-flown 3D forecast, refracting glass, real terrain and seabed, SVG charts) with a low-end gate to Lite. | `showcase/`, `showcase_data.py`, `scripts/build_relief.py` |
 | Field delivery | Offline-first PWA (Workbox), Kannada/English, SMS bulletins, rolling day cache with offline/stale fallback, field tests on emulated 2G/3G/offline. | `web/`, `daycache.py`, `bulletin.py`, `field/` |
 
 ## Quick start on your laptop
@@ -285,6 +288,8 @@ More in [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md).
 ## Data & references
 * **Data:** NOAA OISST v2.1, Huang et al. (2021), *J. Climate* 34, 2923–2939, via the
   [AWS Open Data registry](https://registry.opendata.aws/noaa-cdr-oceanic/).
+* **Terrain and seabed (website only):** [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS Open Data (Mapzen/Tilezen), which combine
+  SRTM and GMTED2010 land heights (USGS) with NOAA ETOPO1 bathymetry.
 * Hobday et al. (2016) *Prog. Oceanogr.* 141, 227–238; Hobday et al. (2018) *Oceanography* 31(2).
 * Koul et al. (2023) *GRL*, Arabian Sea MHW predictability; Howard et al. (2026) *Environmental Data Science*, U-Net MHW forecasts for the Indian Ocean.
 * **The KadalCast Book** (learn how every part works): [`docs/book/`](docs/book/00_contents.md) · PDF: [`docs/KadalCast_Book.pdf`](docs/KadalCast_Book.pdf)

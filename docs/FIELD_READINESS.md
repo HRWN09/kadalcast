@@ -42,18 +42,18 @@ Network shaping via the Chrome DevTools Protocol. The server gzips responses lik
 | JS heap after load | ~10 MB |
 
 ### The 3D website never reaches a phone that cannot carry it
-The site's front page is a React + three.js app (about 1 MB). A 1 KB inline script runs before any of it and sends the
+The site's front page is a React + three.js app (about 0.7 MB). A 1 KB inline script runs before any of it and sends the
 visitor to the Lite app at `/lite/` instead. Each case below is a separate browser run in the field test; "heavy
 bundles" counts requests for the 3D site's JavaScript.
 
 | Visitor | Lands on | Time | Heavy bundles downloaded |
 |---|---|---|---|
-| Phone reporting 2 GB of memory | `/lite/` | 89 ms | 0 |
-| Data-saver mode on | `/lite/` | 84 ms | 0 |
-| Slow 3G connection | `/lite/` | 88 ms | 0 |
+| Phone reporting 2 GB of memory | `/lite/` | 90 ms | 0 |
+| Data-saver mode on | `/lite/` | 98 ms | 0 |
+| Slow 3G connection | `/lite/` | 92 ms | 0 |
 | JavaScript disabled | `/lite/` (through `<noscript>`) | – | 0 |
 | No WebGL, old browser, or offline | `/lite/` (same script; not run as separate cases) | – | 0 |
-| Desktop on 4G | 3D site: text in 0.55 s, 0.73 MB in 15 requests, 0 page errors | | |
+| Desktop on 4G | 3D site: text in 0.66 s, 0.72 MB in 17 requests, 0 page errors | | |
 
 The Lite app links to the 3D site ("3D site (large download)"), and the 3D site's header has a "Low-data version"
 button; either choice is remembered on the phone.
