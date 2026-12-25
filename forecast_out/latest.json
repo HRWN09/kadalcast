@@ -1,6 +1,6 @@
 {
  "issued": "2026-12-21",
- "generated_utc": "2026-12-24 11:57",
+ "generated_utc": "2026-12-25 11:49",
  "data_window": [
   "2026-09-23",
   "2026-12-21"
@@ -8,10 +8,10 @@
  "preliminary_days_used": 15,
  "interpolated_days": 0,
  "status": {
-  "state": "fresh",
-  "reason": null
+  "state": "stale",
+  "reason": "latest satellite day is 4 days old (newer satellite days not yet available)"
  },
- "data_age_days": 3,
+ "data_age_days": 4,
  "connectivity": {
   "network_ok": true,
   "listed_latest": "20261221",
@@ -6852,7 +6852,7 @@
    "now_level": "alert"
   }
  },
- "runtime_sec": 2.6,
+ "runtime_sec": 3.3,
  "bulletins": {
   "porbandar": {
    "en": "KadalCast 21Dec Porbandar: sea 26.0C (+1.0C vs normal). Heatwave now: normal. Chance wk1 29%, wk2 30%, wk3 31%, wk4 31%. Alert-level 2wk: 6%.",
